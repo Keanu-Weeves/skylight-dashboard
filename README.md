@@ -1,4 +1,92 @@
-# WORK IN PROGRESS
-===========================================================
-Official DIY Skylight Calendar for the Edwards Household
-===========================================================
+<img src="public/logo.svg" alt="HearthOS logo" width="96" />
+
+# HearthOS
+
+**The operating system for your family.** HearthOS is a shared kitchen display that shows the day at a glance and keeps everyone's events, tasks, meals and groceries in one place.
+
+I designed and built it for my own family as a homemade take on the Skylight Calendar. The live app is at [hearthos.vercel.app](https://hearthos.vercel.app) and opens with a Google sign-in.
+
+## What it does
+
+Swipe between three screens:
+
+| Screen       | What's on it                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| **Tasks**    | One-off, daily, weekly and monthly tasks, a weekly menu, and a grocery list grouped by category       |
+| **Home**     | The time, weather, next few events and news headlines, over a video that changes with the time of day |
+| **Calendar** | Day, week and month views, new events, and a 7-day forecast                                           |
+
+- **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
+- **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
+- **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
+
+## Built with
+
+- **React** and **Vite** for the app
+- **Supabase** for sign-in, the database and live updates
+- **Google Calendar API** for events
+- **Open-Meteo** for weather
+- **Framer Motion** for swiping between screens
+
+News headlines come from the New York Times RSS feed, through rss2json.
+
+## Run it yourself
+
+You need Node 22.12 or newer, a Supabase project and a Google Cloud project.
+
+1. **Install it**
+
+   ```sh
+   git clone https://github.com/Keanu-Weeves/skylight-dashboard.git
+   cd skylight-dashboard
+   npm install
+   ```
+
+2. **Add your Supabase details** in a file named `.env.local`
+
+   ```sh
+   VITE_SUPABASE_URL=your-project-url
+   VITE_SUPABASE_ANON_KEY=your-anon-key
+   ```
+
+3. **Set up Google sign-in**
+   - In Google Cloud, turn on the Google Calendar API and create an OAuth client. Its redirect URI is your Supabase address ending in `/auth/v1/callback`.
+   - While the Google app is in testing, add your own Google account as a test user. Only listed accounts can sign in.
+   - In Supabase, turn on the Google provider with that client's ID and secret.
+   - In Supabase, under **Authentication → URL Configuration**, set the Site URL to `http://localhost:5173`. When you deploy, change it to your live address.
+
+4. **Create the tables** listed below, then start the app
+
+   ```sh
+   npm run dev
+   ```
+
+The first time you sign in, HearthOS asks for your family name, location and members.
+
+### Tables
+
+There's no migration file yet. These are the columns the app uses:
+
+| Table         | Columns                                                                           |
+| ------------- | --------------------------------------------------------------------------------- |
+| `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`                               |
+| `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`                                         |
+| `tasks`       | `id`, `hub_id`, `title`, `frequency`, `assigned_to`, `is_completed`, `created_at` |
+| `meals`       | `id`, `hub_id`, `title`, `day_of_week`, `emoji`                                   |
+| `groceries`   | `id`, `hub_id`, `item_name`, `category`, `is_checked`, `created_at`               |
+
+`is_completed` and `is_checked` should default to `false`, and `id` and `created_at` should fill themselves in.
+
+**Turn on row level security for every table**, with policies that limit each hub to its owner. The anon key is visible to anyone who opens the app, so those policies are what keep a family's data private. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
+
+## Status
+
+HearthOS works, and I'm still finishing it. Known gaps:
+
+- The food recall screen and the grocery QR code are mock-ups.
+- Google's calendar access expires after about an hour, and the app doesn't renew it yet. Sign out from Settings and sign in again to bring events back.
+- Saving settings gives family members new IDs, so tasks can lose the person they were assigned to.
+- Finished daily, weekly and monthly tasks don't reset by themselves.
+- Each hub belongs to one account, so a family shares a single sign-in.
+
+Next up is a demo mode, so people can try it without signing in.
