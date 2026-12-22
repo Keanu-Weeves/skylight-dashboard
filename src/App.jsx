@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { fetchUpcomingCalendarEvents } from './services/calendarService';
-import { fetchLocalWeather } from './services/weatherService'; // <--- WEATHER IMPORT ADDED
+import { fetchLocalWeather } from './services/weatherService';
 import { motion, AnimatePresence } from 'framer-motion';
 import LoginScreen from './LoginScreen';
 import SettingsModal from './components/SettingsModal';
@@ -169,8 +169,8 @@ export default function App() {
       <SettingsModal 
         session={session} 
         isOnboarding={true} 
-        // Once they save, trigger a re-fetch
-        onComplete={() => setHasHubSetup(true)} 
+        // Reload so the new hub and its members are fetched, as saving settings does
+        onComplete={() => window.location.reload()} 
       />
     );
   }

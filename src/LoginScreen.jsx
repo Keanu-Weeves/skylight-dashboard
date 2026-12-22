@@ -19,7 +19,7 @@ export default function LoginScreen() {
         if (error) console.error("Error logging in:", error.message);
     };
 
-    const backgroundVideo = "https://kbvxntidhoygnvuewaqx.supabase.co/storage/v1/object/public/background-videos/hearth-loop.mp4";
+    const backgroundVideo = "/videos/hearth.mp4";
 
     return (
         <div className="login-container">

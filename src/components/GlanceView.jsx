@@ -24,10 +24,10 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
   const greetingPeriod = period.charAt(0).toUpperCase() + period.slice(1);
 
   const videoMap = {
-    morning: 'https://kbvxntidhoygnvuewaqx.supabase.co/storage/v1/object/public/background-videos/morning-loop.mp4',
-    afternoon: 'https://kbvxntidhoygnvuewaqx.supabase.co/storage/v1/object/public/background-videos/afternoon-loop.mp4',
-    evening: 'https://kbvxntidhoygnvuewaqx.supabase.co/storage/v1/object/public/background-videos/evening-loop.mp4',
-    night: 'https://kbvxntidhoygnvuewaqx.supabase.co/storage/v1/object/public/background-videos/night-loop.mp4'
+    morning: '/videos/morning.mp4',
+    afternoon: '/videos/afternoon.mp4',
+    evening: '/videos/evening.mp4',
+    night: '/videos/night.mp4'
   };
 
   const currentVideo = videoMap[period];
