@@ -1,4 +1,3 @@
-import React from 'react';
 import { signInWithGoogle } from './services/googleAuth';
 import './LoginScreen.css';
 

@@ -1,9 +1,6 @@
-import React, { useEffect, useState } from 'react';
 import './GlanceView.css';
 
-export default function GlanceView({ currentTime, weatherData, activeLocation, hubData, hubMembers, upcomingEvents = [], goToScreen }) {
-  const [newsItems, setNewsItems] = useState([]);
-
+export default function GlanceView({ currentTime, weatherData, activeLocation, hubData, upcomingEvents = [], goToScreen }) {
   const getDayPeriod = () => {
     const hour = currentTime.getHours();
     if (hour >= 5 && hour < 12) return 'morning';
@@ -31,17 +28,6 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
   };
 
   const currentVideo = videoMap[period];
-
-  useEffect(() => {
-    fetch('https://api.rss2json.com/v1/api.json?rss_url=https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml')
-    .then(res => res.json())
-    .then(data => {
-      if (data.items) {
-        setNewsItems(data.items.slice(0, 3));
-      }
-    })
-    .catch(err => console.error("Error fetching news:", err));
-  }, []);
 
   return (
     <div className="glance-container">
@@ -127,7 +113,7 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
           <h1 className="greeting-text">Good {greetingPeriod}, {familyName} Family</h1>
         </div>
 
-        {/* BOTTOM: Dots & Ticker */}
+        {/* BOTTOM: Navigation */}
         <div className="region-bottom">
           <div className="navigation-controls" style={{
             display: "flex",
@@ -144,20 +130,6 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
             </div>
 
             <button className="nav-arrow" onClick={() => goToScreen(2)}>Calendar ▶</button>
-          </div>
-
-          <div className="ticker-wrap">
-            <div className="ticker-move">
-              {newsItems.length > 0 ? (
-                newsItems.map((item, idx) => (
-                  <span key={idx} className="ticker-item">
-                    <strong>New York Times</strong> | {item.title}
-                  </span>
-                ))
-              ) : (
-                <span className="ticker-item">Loading live news...</span>
-              )}
-            </div>
           </div>
         </div>
 

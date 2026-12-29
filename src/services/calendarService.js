@@ -17,7 +17,7 @@ export async function fetchUpcomingCalendarEvents(providerToken, members = []) {
     const startString = item.start?.dateTime || item.start?.date;
     const eventDate = new Date(startString);
 
-    let dateLabel = "";
+    let dateLabel;
     if (eventDate.toDateString() === today.toDateString()) dateLabel = "Today";
     else if (eventDate.toDateString() === tomorrow.toDateString()) dateLabel = "Tomorrow";
     else dateLabel = eventDate.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });

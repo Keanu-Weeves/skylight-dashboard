@@ -50,6 +50,7 @@ export async function fetchLocalWeather(locationString) {
       temp: `${Math.round(current.temperature_2m)}°`,
       feelsLike: `${Math.round(current.apparent_temperature)}°`,
       condition: getWeatherEmoji(current.weather_code),
+      timeZone: weatherData.timezone,
       forecast: forecastArray 
     };
   } catch (error) {
