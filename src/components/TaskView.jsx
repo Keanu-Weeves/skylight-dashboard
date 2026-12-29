@@ -1,15 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { isDone } from '../lib/routines';
+import Dialog from './Dialog';
+import Face from './Face';
+import Icon from './Icon';
 import './TaskView.css';
 
-// First letter of the name, or the chosen avatar if the name is blank
-const badgeText = (member) => member.name?.trim().charAt(0).toUpperCase() || member.avatar;
+const FREQUENCIES = [['one-off', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
+const PLATE = '🍽️'; // the stand-in older versions saved when no emoji was picked
 
 const NOT_SAVED = "That change didn't save, so it was undone. Check your connection and try again.";
 
-export default function TaskView({ hubData, hubMembers = [], currentTime, timeZone }) {
-  const [activeTab, setActiveTab] = useState('chores');
+/** The Tasks screen, or the Kitchen screen with its meals and groceries. */
+export default function TaskView({ section, hubData, hubMembers = [], currentTime, timeZone }) {
+  const [activeTab, setActiveTab] = useState('meals'); // the part of Kitchen that's showing
   
   // --- REAL-TIME DATA STATES ---
   const [tasks, setTasks] = useState([]);
@@ -20,7 +24,7 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
   const [selectedAssignee, setSelectedAssignee] = useState('all');
   const [activeModal, setActiveModal] = useState(null); // 'task', 'meal', 'grocery', or null
   const [saveError, setSaveError] = useState('');
-  const [notice, setNotice] = useState(''); // a change to a list that didn't save
+  const [notice, setNotice] = useState(null); // { section, text } of a change that didn't save
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0); // going up loads the lists again
   const [saving, setSaving] = useState(false);
@@ -28,7 +32,7 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
 
   // --- FORM STATES ---
   const [newTask, setNewTask] = useState({ title: '', frequency: 'one-off', assigned_to: null });
-  const [newMeal, setNewMeal] = useState({ title: '', day_of_week: 'Mon', emoji: '🍽️' });
+  const [newMeal, setNewMeal] = useState({ title: '', day_of_week: 'Mon', emoji: '' });
   const [newGrocery, setNewGrocery] = useState({ item_name: '', category: 'Produce' });
 
   const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -78,12 +82,12 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
       // The database records the real time; this one is for the screen until that arrives
       ? { ...item, [column]: status, ...(table === 'tasks' && { completed_at: status ? new Date().toISOString() : null }) }
       : item));
-    setNotice('');
+    setNotice(null);
     show(!currentStatus); // Optimistic UI
     const { error } = await supabase.from(table).update({ [column]: !currentStatus }).eq('id', id);
     if (error) {
       show(currentStatus);
-      setNotice(NOT_SAVED);
+      setNotice({ section, text: NOT_SAVED });
     }
   };
 
@@ -92,12 +96,12 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
     stateSetter(prev => [...prev, ...removed.filter(r => !prev.some(item => item.id === r.id))]);
 
   const deleteItem = async (table, item, stateSetter) => {
-    setNotice('');
+    setNotice(null);
     stateSetter(prev => prev.filter(i => i.id !== item.id));
     const { error } = await supabase.from(table).delete().eq('id', item.id);
     if (error) {
       restoreItems(stateSetter, [item]);
-      setNotice(NOT_SAVED);
+      setNotice({ section, text: NOT_SAVED });
     }
   };
 
@@ -105,17 +109,17 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
     const checked = groceries.filter(g => g.is_checked);
     if (checked.length === 0) return;
     const checkedIds = checked.map(g => g.id);
-    setNotice('');
+    setNotice(null);
     setGroceries(prev => prev.filter(g => !checkedIds.includes(g.id)));
     const { error } = await supabase.from('groceries').delete().in('id', checkedIds);
     if (error) {
       restoreItems(setGroceries, checked);
-      setNotice(NOT_SAVED);
+      setNotice({ section, text: NOT_SAVED });
     }
   };
 
   const openTab = (name) => {
-    setNotice('');
+    setNotice(null);
     setActiveTab(name);
   };
 
@@ -158,7 +162,7 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
     e.preventDefault();
     if (!newMeal.title.trim()) return;
     if (!(await saveRow('meals', newMeal))) return;
-    setNewMeal({ title: '', day_of_week: 'Mon', emoji: '🍽️' });
+    setNewMeal({ title: '', day_of_week: 'Mon', emoji: '' });
     setActiveModal(null);
   };
 
@@ -187,272 +191,192 @@ export default function TaskView({ hubData, hubMembers = [], currentTime, timeZo
     return acc;
   }, {});
 
-  // --- 5. RENDER HELPERS ---
-  const renderTaskList = (taskList, emptyMsg) => {
-    if (taskList.length === 0) return <p className="empty-state">{emptyMsg}</p>;
-    return taskList.map(task => {
-      const assignee = hubMembers.find(m => m.id === task.assigned_to);
-      const done = isDone(task, currentTime, timeZone);
-      return (
-        <label key={task.id} className={`glass-checkbox-item ${done ? 'checked' : ''}`}>
-          <input type="checkbox" checked={done} onChange={() => toggleStatus('tasks', task.id, done, setTasks)} />
-          <span className="custom-checkbox"></span>
-          <span className="task-text">{task.title}</span>
-          {assignee && <span className="avatar-badge" style={{ backgroundColor: assignee.color }}>{badgeText(assignee)}</span>}
-          <button className="delete-item-btn" onClick={(e) => { e.preventDefault(); deleteItem('tasks', task, setTasks); }}>×</button>
-        </label>
-      );
-    });
-  };
-
-  // --- MAIN RENDER ---
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'chores':
+  // --- RENDER HELPERS ---
+  const renderTaskList = (title, taskList, emptyMsg) => (
+    <section className="panel">
+      <h3>{title}</h3>
+      {taskList.length === 0 && <p className="empty">{emptyMsg}</p>}
+      {taskList.map(task => {
+        const assignee = hubMembers.find(m => m.id === task.assigned_to);
+        const done = isDone(task, currentTime, timeZone);
         return (
-          <div className="glass-tab-content fade-in">
-            <div className="glass-header">
-              <div className="header-titles">
-                <h2>Household Tasks</h2>
-                <p>Manage one-offs and routines</p>
-              </div>
-              <button className="btn-glass" onClick={() => openModal('task')}>+ New Task</button>
-            </div>
-
-            <div className="avatar-filter-row">
-              <button className={`filter-btn ${selectedAssignee === 'all' ? 'active' : ''}`} onClick={() => setSelectedAssignee('all')}>
-                All Family
-              </button>
-              {hubMembers.map(member => (
-                <button key={member.id} className={`filter-btn ${selectedAssignee === member.id ? 'active' : ''}`} onClick={() => setSelectedAssignee(member.id)}>
-                  <span className="avatar-badge mini" style={{ backgroundColor: member.color }}>{badgeText(member)}</span>
-                  {member.name}
-                </button>
-              ))}
-            </div>
-            
-            <div className="chores-split-view">
-              <div className="task-column">
-                <div className="glass-panel" style={{ marginBottom: '2rem' }}>
-                  <h3>Action Items</h3>
-                  <div className="glass-list">{renderTaskList(tasksByFreq['one-off'], "No action items right now!")}</div>
-                </div>
-                <div className="glass-panel">
-                  <h3>Monthly Maintenance</h3>
-                  <div className="glass-list">{renderTaskList(tasksByFreq['monthly'], "No monthly tasks set.")}</div>
-                </div>
-              </div>
-
-              <div className="task-column">
-                <div className="glass-panel" style={{ marginBottom: '2rem' }}>
-                  <h3>Daily Routines</h3>
-                  <div className="glass-list">{renderTaskList(tasksByFreq['daily'], "No daily routines set.")}</div>
-                </div>
-                <div className="glass-panel">
-                  <h3>Weekly Chores</h3>
-                  <div className="glass-list">{renderTaskList(tasksByFreq['weekly'], "No weekly chores set.")}</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <CheckRow key={task.id} label={task.title} done={done} onToggle={() => toggleStatus('tasks', task.id, done, setTasks)} onDelete={() => deleteItem('tasks', task, setTasks)}>
+            {assignee && <Face person={assignee} />}
+          </CheckRow>
         );
+      })}
+    </section>
+  );
 
-      case 'meals':
-        return (
-          <div className="glass-tab-content fade-in">
-            <div className="glass-header">
-              <div className="header-titles">
-                <h2>Weekly Menu</h2>
-                <p>Swipe to see upcoming meals</p>
-              </div>
-              <button className="btn-glass" onClick={() => openModal('meal')}>+ Plan Meal</button>
-            </div>
-            
-            <div className="meal-scroller">
-              {DAYS_OF_WEEK.map(day => {
-                const dayMeals = meals.filter(m => m.day_of_week === day);
-                return (
-                  <div key={day} className="glass-panel meal-card">
-                    <div className="meal-day">{day}</div>
-                    {dayMeals.length > 0 ? dayMeals.map(meal => (
-                      <div key={meal.id} className="meal-item relative">
-                        <div className="meal-icon">{meal.emoji || '🍽️'}</div>
-                        <div className="meal-name">{meal.title}</div>
-                        <button className="delete-item-btn meal-delete" onClick={() => deleteItem('meals', meal, setMeals)}>×</button>
-                      </div>
-                    )) : (
-                      <div className="meal-empty">
-                        <div className="meal-icon" style={{ opacity: 0.2 }}>🍽️</div>
-                        <div className="meal-name" style={{ color: '#aaa', fontSize: '0.9rem' }}>Unplanned</div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
+  const renderTasks = () => (
+    <>
+      <header className="screen-header">
+        <h1>Tasks</h1>
+        <button className="solid" onClick={() => openModal('task')}>Add a task</button>
+      </header>
+      <div className="task-filter" role="group" aria-label="Whose tasks">
+        <button aria-pressed={selectedAssignee === 'all'} onClick={() => setSelectedAssignee('all')}><Face />Everyone</button>
+        {hubMembers.map(member => (
+          <button key={member.id} aria-pressed={selectedAssignee === member.id} onClick={() => setSelectedAssignee(member.id)}><Face person={member} />{member.name}</button>
+        ))}
+      </div>
+      <div className="panels two">
+        {renderTaskList('To do once', tasksByFreq['one-off'], 'Nothing to do right now')}
+        {renderTaskList('Every day', tasksByFreq['daily'], 'No daily routines yet')}
+        {renderTaskList('Every week', tasksByFreq['weekly'], 'No weekly chores yet')}
+        {renderTaskList('Every month', tasksByFreq['monthly'], 'No monthly tasks yet')}
+      </div>
+    </>
+  );
 
-      case 'groceries':
-        return (
-          <div className="glass-tab-content fade-in">
-            <div className="glass-header">
-              <div className="header-titles">
-                <h2>Grocery List</h2>
-                <p>Shared across your screens</p>
-              </div>
-              <div className="header-actions">
-                <button className="btn-glass-ghost" onClick={clearCheckedGroceries}>Clear Checked</button>
-                <button className="btn-glass" onClick={() => openModal('grocery')}>+ Add Item</button>
-              </div>
-            </div>
-            
-            <div className="grocery-categories">
-                {Object.keys(groceriesByCategory).length === 0 ? (
-                  <p className="empty-state">Your grocery list is empty. Time to restock!</p>
-                ) : (
-                  Object.entries(groceriesByCategory).map(([category, items]) => (
-                    <div key={category} className="glass-panel category-block">
-                      <h3 className="category-title">{category}</h3>
-                      <div className="glass-list">
-                        {items.map(item => (
-                          <label key={item.id} className={`glass-checkbox-item ${item.is_checked ? 'checked' : ''}`}>
-                            <input type="checkbox" checked={item.is_checked} onChange={() => toggleStatus('groceries', item.id, item.is_checked, setGroceries)} />
-                            <span className="custom-checkbox"></span>
-                            <span className="task-text">{item.item_name}</span>
-                            <button className="delete-item-btn" onClick={(e) => { e.preventDefault(); deleteItem('groceries', item, setGroceries); }}>×</button>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  ))
-                )}
-            </div>
-          </div>
-        );
-
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <div className="glass-task-container relative">
-      <nav className="glass-sidebar">
-        <div className="sidebar-logo calligraphy-e">H</div>
-        <div className="nav-items">
-          <button className={`glass-nav-btn ${activeTab === 'chores' ? 'active' : ''}`} onClick={() => openTab('chores')}>🧹 Tasks</button>
-          <button className={`glass-nav-btn ${activeTab === 'meals' ? 'active' : ''}`} onClick={() => openTab('meals')}>🍽️ Meals</button>
-          <button className={`glass-nav-btn ${activeTab === 'groceries' ? 'active' : ''}`} onClick={() => openTab('groceries')}>🛒 Groceries</button>
+  const renderKitchen = () => (
+    <>
+      <header className="screen-header">
+        <h1>Kitchen</h1>
+        <div className="segment" role="group" aria-label="Show">
+          <button aria-pressed={activeTab === 'meals'} onClick={() => openTab('meals')}>Meals</button>
+          <button aria-pressed={activeTab === 'groceries'} onClick={() => openTab('groceries')}>Groceries</button>
         </div>
-      </nav>
-
-      <main className="glass-main-area">
-        {loadFailed && (
-          <p className="list-notice" role="alert">
-            Some of your lists couldn't load. <button onClick={() => setAttempt(n => n + 1)}>Try again</button>
-          </p>
-        )}
-        {notice && <p className="list-notice" role="alert">{notice}</p>}
-        {renderContent()}
-      </main>
-
-      {/* --- UNIVERSAL MODAL OVERLAY --- */}
-      {activeModal && (
-        <div className="glass-modal-overlay fade-in">
-          <div className="glass-modal">
-            {saveError && <p role="alert" style={{ color: '#b91c1c', marginBottom: '1rem' }}>{saveError}</p>}
-            
-            {/* TASK FORM */}
-            {activeModal === 'task' && (
-              <>
-                <h3>Create New Task</h3>
-                <form onSubmit={submitTask}>
-                  <input type="text" className="glass-input" placeholder="What needs to get done?" value={newTask.title} onChange={e => setNewTask({ ...newTask, title: e.target.value })} autoFocus />
-                  
-                  <div className="modal-section">
-                    <label>Frequency</label>
-                    <div className="pill-group">
-                      {['one-off', 'daily', 'weekly', 'monthly'].map(freq => (
-                        <button type="button" key={freq} className={`pill-btn ${newTask.frequency === freq ? 'active' : ''}`} onClick={() => setNewTask({ ...newTask, frequency: freq })}>
-                          {freq.charAt(0).toUpperCase() + freq.slice(1)}
-                        </button>
-                      ))}
-                    </div>
+        {activeTab === 'groceries' && groceries.some(g => g.is_checked) && <button className="quiet" onClick={clearCheckedGroceries}>Clear checked</button>}
+        {activeTab === 'meals'
+          ? <button className="solid" onClick={() => openModal('meal')}>Plan a meal</button>
+          : <button className="solid" onClick={() => openModal('grocery')}>Add an item</button>}
+      </header>
+      {activeTab === 'meals' ? (
+        <div className="week-menu">
+          {DAYS_OF_WEEK.map(day => {
+            const dayMeals = meals.filter(m => m.day_of_week === day);
+            return (
+              <section key={day} className="panel">
+                <h3>{day}</h3>
+                {dayMeals.length === 0 && <p className="empty">Nothing planned</p>}
+                {dayMeals.map(meal => (
+                  <div key={meal.id} className="meal">
+                    <span>{meal.title}</span>
+                    {meal.emoji && meal.emoji !== PLATE && <span aria-hidden="true">{meal.emoji}</span>}
+                    <button className="round remove" aria-label={`Remove ${meal.title}`} onClick={() => deleteItem('meals', meal, setMeals)}><Icon name="close" /></button>
                   </div>
-
-                  <div className="modal-section">
-                    <label>Assign To</label>
-                    <div className="avatar-options">
-                      <div className={`avatar-choice ${newTask.assigned_to === null ? 'selected' : ''}`} onClick={() => setNewTask({ ...newTask, assigned_to: null })} style={{ background: 'rgba(0,0,0,0.1)' }}>🤷</div>
-                      {hubMembers.map(member => (
-                        <div key={member.id} className={`avatar-choice ${newTask.assigned_to === member.id ? 'selected' : ''}`} onClick={() => setNewTask({ ...newTask, assigned_to: member.id })} style={{ backgroundColor: member.color }}>{badgeText(member)}</div>
-                      ))}
-                    </div>
-                    {hubMembers.length === 0 && <p className="empty-state">Add family members in Settings to assign tasks.</p>}
-                  </div>
-
-                  <div className="modal-actions">
-                    <button type="button" className="btn-glass-ghost" onClick={() => setActiveModal(null)}>Cancel</button>
-                    <button type="submit" className="btn-glass" disabled={saving}>Save Task</button>
-                  </div>
-                </form>
-              </>
-            )}
-
-            {/* MEAL FORM */}
-            {activeModal === 'meal' && (
-              <>
-                <h3>Plan a Meal</h3>
-                <form onSubmit={submitMeal}>
-                  <input type="text" className="glass-input" placeholder="E.g., Taco Night" value={newMeal.title} onChange={e => setNewMeal({ ...newMeal, title: e.target.value })} autoFocus />
-                  
-                  <div className="modal-section" style={{ display: 'flex', gap: '1rem' }}>
-                    <div style={{ flex: 1 }}>
-                      <label>Day of Week</label>
-                      <select className="glass-input" value={newMeal.day_of_week} onChange={e => setNewMeal({ ...newMeal, day_of_week: e.target.value })}>
-                        {DAYS_OF_WEEK.map(day => <option key={day} value={day}>{day}</option>)}
-                      </select>
-                    </div>
-                    <div style={{ width: '80px' }}>
-                      <label>Emoji</label>
-                      <input type="text" className="glass-input" style={{ textAlign: 'center' }} value={newMeal.emoji} onChange={e => setNewMeal({ ...newMeal, emoji: e.target.value })} />
-                    </div>
-                  </div>
-
-                  <div className="modal-actions">
-                    <button type="button" className="btn-glass-ghost" onClick={() => setActiveModal(null)}>Cancel</button>
-                    <button type="submit" className="btn-glass" disabled={saving}>Save Meal</button>
-                  </div>
-                </form>
-              </>
-            )}
-
-            {/* GROCERY FORM */}
-            {activeModal === 'grocery' && (
-              <>
-                <h3>Add Grocery Item</h3>
-                <form onSubmit={submitGrocery}>
-                  <input type="text" className="glass-input" placeholder="E.g., Honeycrisp Apples" value={newGrocery.item_name} onChange={e => setNewGrocery({ ...newGrocery, item_name: e.target.value })} autoFocus />
-                  
-                  <div className="modal-section">
-                    <label>Category</label>
-                    <select className="glass-input" value={newGrocery.category} onChange={e => setNewGrocery({ ...newGrocery, category: e.target.value })}>
-                      {GROCERY_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                    </select>
-                  </div>
-
-                  <div className="modal-actions">
-                    <button type="button" className="btn-glass-ghost" onClick={() => setActiveModal(null)}>Cancel</button>
-                    <button type="submit" className="btn-glass" disabled={saving}>Add Item</button>
-                  </div>
-                </form>
-              </>
-            )}
-
-          </div>
+                ))}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="panels">
+          {groceries.length === 0 && <p className="empty">Your grocery list is empty</p>}
+          {Object.entries(groceriesByCategory).map(([category, items]) => (
+            <section key={category} className="panel">
+              <h3>{category}</h3>
+              {items.map(item => (
+                <CheckRow key={item.id} label={item.item_name} done={item.is_checked} onToggle={() => toggleStatus('groceries', item.id, item.is_checked, setGroceries)} onDelete={() => deleteItem('groceries', item, setGroceries)} />
+              ))}
+            </section>
+          ))}
         </div>
       )}
+    </>
+  );
+
+  const renderFormEnd = (label) => (
+    <>
+      {saveError && <p className="notice" role="alert">{saveError}</p>}
+      <footer>
+        <button type="button" className="quiet" onClick={() => setActiveModal(null)}>Cancel</button>
+        <button type="submit" className="solid" disabled={saving}>{saving ? 'Saving…' : label}</button>
+      </footer>
+    </>
+  );
+
+  return (
+    <div key={section} className="lists-screen">
+      {loadFailed && (
+        <p className="notice" role="alert">
+          Some of your lists couldn't load. <button onClick={() => setAttempt(n => n + 1)}>Try again</button>
+        </p>
+      )}
+      {notice?.section === section && <p className="notice" role="alert">{notice.text}</p>}
+      {section === 'kitchen' ? renderKitchen() : renderTasks()}
+
+      {activeModal === 'task' && (
+        <Dialog label="Add a task" onClose={() => setActiveModal(null)}>
+          <h2>Add a task</h2>
+          <form onSubmit={submitTask}>
+            <label className="field"><span className="field-label">What</span>
+              <input type="text" value={newTask.title} onChange={e => setNewTask({ ...newTask, title: e.target.value })} autoFocus autoComplete="off" />
+            </label>
+            <fieldset>
+              <legend className="field-label">How often</legend>
+              <div className="segment">
+                {FREQUENCIES.map(([id, label]) => (
+                  <button type="button" key={id} aria-pressed={newTask.frequency === id} onClick={() => setNewTask({ ...newTask, frequency: id })}>{label}</button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="field-label">Who</legend>
+              <div className="people">
+                {hubMembers.map(member => (
+                  <button type="button" key={member.id} aria-pressed={newTask.assigned_to === member.id} aria-label={member.name} onClick={() => setNewTask({ ...newTask, assigned_to: member.id })}><Face person={member} /></button>
+                ))}
+                <button type="button" aria-pressed={newTask.assigned_to === null} aria-label="Anyone" onClick={() => setNewTask({ ...newTask, assigned_to: null })}><Face /></button>
+              </div>
+              {hubMembers.length === 0 && <p className="hint">Add your family in Settings to assign tasks.</p>}
+            </fieldset>
+            {renderFormEnd('Save task')}
+          </form>
+        </Dialog>
+      )}
+
+      {activeModal === 'meal' && (
+        <Dialog label="Plan a meal" onClose={() => setActiveModal(null)}>
+          <h2>Plan a meal</h2>
+          <form onSubmit={submitMeal}>
+            <label className="field"><span className="field-label">What</span>
+              <input type="text" value={newMeal.title} onChange={e => setNewMeal({ ...newMeal, title: e.target.value })} autoFocus autoComplete="off" />
+            </label>
+            <div className="field-row">
+              <label className="field"><span className="field-label">Day</span>
+                <select value={newMeal.day_of_week} onChange={e => setNewMeal({ ...newMeal, day_of_week: e.target.value })}>
+                  {DAYS_OF_WEEK.map(day => <option key={day} value={day}>{day}</option>)}
+                </select>
+              </label>
+              <label className="field"><span className="field-label">Emoji (optional)</span>
+                <input type="text" value={newMeal.emoji} onChange={e => setNewMeal({ ...newMeal, emoji: e.target.value })} />
+              </label>
+            </div>
+            {renderFormEnd('Save meal')}
+          </form>
+        </Dialog>
+      )}
+
+      {activeModal === 'grocery' && (
+        <Dialog label="Add to groceries" onClose={() => setActiveModal(null)}>
+          <h2>Add to groceries</h2>
+          <form onSubmit={submitGrocery}>
+            <label className="field"><span className="field-label">What</span>
+              <input type="text" value={newGrocery.item_name} onChange={e => setNewGrocery({ ...newGrocery, item_name: e.target.value })} autoFocus autoComplete="off" />
+            </label>
+            <label className="field"><span className="field-label">Category</span>
+              <select value={newGrocery.category} onChange={e => setNewGrocery({ ...newGrocery, category: e.target.value })}>
+                {GROCERY_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+              </select>
+            </label>
+            {renderFormEnd('Add item')}
+          </form>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function CheckRow({ label, done, onToggle, onDelete, children }) {
+  return (
+    <div className="check-row">
+      <button className="check" role="checkbox" aria-checked={Boolean(done)} onClick={onToggle}>
+        <i><Icon name="check" /></i><span>{label}</span>
+      </button>
+      {children}
+      <button className="round remove" aria-label={`Remove ${label}`} onClick={onDelete}><Icon name="close" /></button>
     </div>
   );
 }

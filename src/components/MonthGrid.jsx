@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { dateKey, formatTime, monthEvents, monthWeeks } from '../lib/calendarDays';
+import { toneStyle } from '../lib/look';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const CELL_SPACE = 54; // the padding, day number and gap in each square, from GridView.css
-const PILL_SPACE = 26; // each event and the gap below it
+const CELL_SPACE = 3.2; // rem: the padding, day number and gap in each square, from GridView.css
+const PILL_SPACE = 1.75; // rem: each event and the gap below it
 
 /** The whole month at once. Days with more events than fit say how many are left. */
 export default function MonthGrid({ date, events, now, onSelect, onOpenDay }) {
   const bodyRef = useRef(null);
-  const [bodyHeight, setBodyHeight] = useState(0);
+  const [bodyHeight, setBodyHeight] = useState(0); // rem
   const weeks = monthWeeks(date);
   const fits = Math.max(1, Math.floor((bodyHeight / weeks.length - CELL_SPACE) / PILL_SPACE));
 
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setBodyHeight(entry.contentRect.height));
+    const observer = new ResizeObserver(([entry]) => setBodyHeight(entry.contentRect.height / parseFloat(getComputedStyle(document.documentElement).fontSize)));
     observer.observe(bodyRef.current);
     return () => observer.disconnect();
   }, []);
@@ -26,7 +27,7 @@ export default function MonthGrid({ date, events, now, onSelect, onOpenDay }) {
         <span className="day-number">{day.getDate()}</span>
         <div className="day-events-container">
           {shown.map((event) => (
-            <button key={event.id} className="calendar-event-pill" style={{ borderLeftColor: event.userColor, backgroundColor: `${event.userColor}22` }} onClick={() => onSelect(event)}>
+            <button key={event.id} className="calendar-event-pill" style={toneStyle(event.tone)} onClick={() => onSelect(event)}>
               {!event.allDay && <span className="event-time">{formatTime(event.start)}</span>}
               <span className="event-summary">{event.title}</span>
             </button>

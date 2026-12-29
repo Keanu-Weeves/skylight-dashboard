@@ -1,4 +1,5 @@
 import { supabase } from '../supabaseClient';
+import { PERSON_COLORS, withTones } from '../lib/look';
 
 /** The signed-in person's hub and its members. Hub is null if they haven't set one up. Throws if that can't be checked. */
 export async function fetchHub(userId) {
@@ -19,7 +20,7 @@ export async function fetchHub(userId) {
     .order('created_at')
     .order('id');
   if (membersError) throw membersError;
-  return { hub, members };
+  return { hub, members: withTones(members) };
 }
 
 /** Saves the hub and its members in one step: either everything is saved or nothing is. Throws if it wasn't. */
@@ -27,7 +28,7 @@ export async function saveHub({ familyName, location, members, removedIds }) {
   const { error } = await supabase.rpc('save_hub', {
     p_family_name: familyName,
     p_weather_location: location,
-    p_members: members.map(({ id, name, color, avatar, is_new }) => ({ id, name, color, avatar, is_new: Boolean(is_new) })),
+    p_members: members.map(({ id, name, tone, avatar, is_new }) => ({ id, name, color: PERSON_COLORS[tone].color, avatar, is_new: Boolean(is_new) })),
     p_removed_ids: removedIds,
   });
   if (error) throw error;

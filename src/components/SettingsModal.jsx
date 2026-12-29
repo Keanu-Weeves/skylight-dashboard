@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
+import { PERSON_COLORS, unusedTone } from '../lib/look';
 import { newId } from '../lib/newId';
 import { fetchHub, saveHub } from '../services/hubService';
 import { signOut } from '../services/googleAuth';
+import Dialog from './Dialog';
+import Face from './Face';
+import Icon from './Icon';
 import './SettingsModal.css';
 
 // The id is chosen here so that saving twice can't add someone twice
-const newMember = (color) => ({ id: newId(), name: '', avatar: '👤', color, is_new: true });
+const newMember = (tone) => ({ id: newId(), name: '', avatar: '👤', tone, is_new: true });
 
 export default function SettingsModal({ session, isOnboarding, onClose, onComplete }) {
     const [loading, setLoading] = useState(true);
@@ -15,11 +19,12 @@ export default function SettingsModal({ session, isOnboarding, onClose, onComple
     const [attempt, setAttempt] = useState(0); // going up loads the settings again
     const [saveError, setSaveError] = useState('');
     const [removedIds, setRemovedIds] = useState([]);
+    const [coloringId, setColoringId] = useState(null); // whose color is being chosen
 
     //Form state
     const [familyName, setFamilyName] = useState('');
     const [location, setLocation] = useState('Atlanta, GA');
-    const [members, setMembers] = useState(() => [newMember('#4a82a6')]);
+    const [members, setMembers] = useState(() => [newMember(0)]);
 
     useEffect(() => {
         let active = true;
@@ -47,7 +52,7 @@ export default function SettingsModal({ session, isOnboarding, onClose, onComple
     };
 
     const handleAddMember = () => {
-        setMembers([...members, newMember('#cccccc')]);
+        setMembers([...members, newMember(unusedTone(members))]);
     };
 
     const handleRemoveMember = (idToRemove) => {
@@ -79,106 +84,70 @@ export default function SettingsModal({ session, isOnboarding, onClose, onComple
         setSaving(false);
     };
 
-    if (loading) return <div className="settings-overlay">Loading settings...</div>;
+    const close = isOnboarding ? undefined : onClose;
+
+    if (loading) return <Dialog label="Settings" onClose={close}><p>Loading settings…</p></Dialog>;
 
     if (loadFailed) return (
-        <div className="settings-overlay">
-            <div className="settings-modal glass-card" role="alert">
+        <Dialog label="Settings" onClose={close}>
+            <div role="alert">
                 <h2>Can't load your settings</h2>
-                <p>Nothing was changed. Check your connection and try again.</p>
-                <button className="save-btn" onClick={retryLoad}>Try again</button>
-                {!isOnboarding && <button className="add-member-btn settings-back" onClick={onClose}>Close</button>}
+                <p className="hint">Nothing was changed. Check your connection and try again.</p>
             </div>
-        </div>
+            <footer className="settings-end">
+                {!isOnboarding && <button className="quiet" onClick={onClose}>Close</button>}
+                <button className="solid" onClick={retryLoad}>Try again</button>
+            </footer>
+        </Dialog>
     );
 
     return (
-        <div className="settings-overlay">
-            <div className="settings-modal glass-card">
-                {!isOnboarding && (
-                    <button className="close-btn" onClick={onClose}>✕</button>
-                )}
+        <Dialog label={isOnboarding ? 'Welcome to HearthOS' : 'Settings'} onClose={close} sticky>
+            <h2>{isOnboarding ? 'Welcome to HearthOS' : 'Settings'}</h2>
+            {isOnboarding && <p className="hint">Let's set up your family hub.</p>}
 
-                <h2>{isOnboarding ? 'Welcome to HearthOS' : 'HearthOS Settings'}</h2>
-                <p>{isOnboarding ? "Let's set up your family hub." : "Manage your family hub."}</p>
+            <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
+                <label className="field"><span className="field-label">Family name</span>
+                    <input type="text" value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="Smith" autoComplete="off" />
+                </label>
+                <label className="field"><span className="field-label">Where you live, for the weather</span>
+                    <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City or zip code" autoComplete="off" />
+                </label>
 
-                <div className="settings-section">
-                    <label>Family Name (e.g., The Smiths)</label>
-                    <input
-                    type="text"
-                    value={familyName}
-                    onChange={(e) => setFamilyName(e.target.value)}
-                    placeholder="Family Name"
-                    />
-                </div>
-
-                <div className="settings-section">
-                    <label>Weather Location (City, State, or Zip)</label>
-                    <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g., Atlanta, GA"
-                    />
-                </div>
-
-                <div className="settings-section members-section">
-                    <label>Family Members</label>
+                <fieldset>
+                    <legend className="field-label">People</legend>
                     {members.map((member) => (
-                        <div key={member.id} className="member-row">
-                            <input
-                            type="text"
-                            className="member-avatar-input"
-                            value={member.avatar}
-                            onChange={(e) => updateMember(member.id, 'avatar', e.target.value)}
-                            maxLength={2}
-                            />
-                            <input
-                            type="text"
-                            className="member-name-input"
-                            value={member.name}
-                            onChange={(e) => updateMember(member.id, 'name', e.target.value)}
-                            placeholder="Name"
-                            />
-                            <input
-                            type="color"
-                            className="member-color-input"
-                            value={member.color}
-                            onChange={(e) => updateMember(member.id, 'color', e.target.value)}
-                            />
-                            <button className="remove-member-btn" aria-label={`Remove ${member.name || 'person'}`} onClick={() => handleRemoveMember(member.id)}>✕</button>
+                        <div key={member.id} className="member">
+                            <button
+                                type="button"
+                                className="member-face"
+                                aria-expanded={coloringId === member.id}
+                                aria-label={`Change ${member.name || 'this person'}'s color`}
+                                onClick={() => setColoringId(coloringId === member.id ? null : member.id)}
+                            >
+                                <Face person={member} />
+                            </button>
+                            <input type="text" className="input" aria-label="Name" value={member.name} onChange={(e) => updateMember(member.id, 'name', e.target.value)} placeholder="Name" autoComplete="off" />
+                            <button type="button" className="round" aria-label={`Remove ${member.name || 'person'}`} onClick={() => handleRemoveMember(member.id)}><Icon name="close" /></button>
+                            {coloringId === member.id && (
+                                <div className="swatches" role="group" aria-label="Color">
+                                    {PERSON_COLORS.map(({ name }, tone) => (
+                                        <button key={name} type="button" aria-label={name} aria-pressed={member.tone === tone} style={{ background: `var(--person-${tone})` }} onClick={() => updateMember(member.id, 'tone', tone)}></button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     ))}
-                    <button type="button" className="add-member-btn" onClick={handleAddMember}>+ Add Member</button>
-                </div>
+                    <button type="button" className="quiet add-member" onClick={handleAddMember}><Icon name="plus" />Add a person</button>
+                </fieldset>
 
-                {saveError && <p className="settings-error" role="alert">{saveError}</p>}
-                <button className="save-btn" onClick={handleSave} disabled={!familyName.trim() || saving}>
-                    {saving ? 'Saving...' : (isOnboarding ? 'Launch Hub': 'Save Changes')}
-                </button>
-
-                {/* Only show the sign out button if user inside app */}
-                {!isOnboarding && (
-                    <button 
-                        onClick={signOut}
-                        style={{
-                            width: '100%',
-                            padding: '12px',
-                            background: 'transparent',
-                            color: '#ff4d4d',
-                            border: '1px solid rgba(255, 77, 77, 0.3)',
-                            borderRadius: '12px',
-                            fontWeight: 'bold',
-                            fontSize: '1rem',
-                            cursor: 'pointer',
-                            marginTop: '1rem',
-                            transition: 'all 0.2s ease'
-                        }}
-                    >
-                        Sign Out
-                    </button>
-                )}
-            </div>
-        </div>
+                {saveError && <p className="notice" role="alert">{saveError}</p>}
+                <footer className="settings-end">
+                    {!isOnboarding && <button type="button" className="quiet sign-out" onClick={signOut}>Sign out</button>}
+                    {!isOnboarding && <button type="button" className="quiet" onClick={onClose}>Cancel</button>}
+                    <button type="submit" className="solid" disabled={!familyName.trim() || saving}>{saving ? 'Saving…' : isOnboarding ? 'Start using HearthOS' : 'Save'}</button>
+                </footer>
+            </form>
+        </Dialog>
     );
 }
