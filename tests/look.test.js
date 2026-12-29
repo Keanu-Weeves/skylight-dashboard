@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
 import { DEFAULT_LOOK, PERSON_COLORS, SCENES, SCENE_GROUPS, THEMES, isDark, lookVariables, readLook, sceneAt, unusedTone, withTones } from '../src/lib/look.js'
 
@@ -44,6 +44,21 @@ test('every scene is in one group and its files exist', () => {
   assert.deepEqual([...grouped].sort(), [...Object.keys(SCENES)].sort())
   for (const { video } of Object.values(SCENES).filter((scene) => scene.video)) {
     for (const type of ['mp4', 'webp']) assert.ok(existsSync(`public/videos/${video}.${type}`), `${video}.${type}`)
+  }
+})
+
+test('scene videos are small enough to load quickly and push to GitHub', () => {
+  const files = readdirSync('public/videos')
+  const used = new Set(Object.values(SCENES).map((scene) => scene.video))
+  for (const file of files) {
+    assert.ok(used.has(file.replace(/\.\w+$/, '')), `${file} has no scene`)
+    assert.ok(statSync(`public/videos/${file}`).size < (file.endsWith('.webp') ? 200_000 : 5_000_000), `${file} is too big`)
+  }
+})
+
+test('every video scene says which text color it needs', () => {
+  for (const { name, video, tone } of Object.values(SCENES)) {
+    if (video) assert.ok(['light', 'dark'].includes(tone), name)
   }
 })
 

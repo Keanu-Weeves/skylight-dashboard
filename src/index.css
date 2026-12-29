@@ -11,6 +11,12 @@
     radial-gradient(ellipse 34rem 24rem at 100% 0, rgba(0, 0, 0, 0.72), transparent),
     radial-gradient(ellipse 44rem 22rem at 100% 100%, rgba(0, 0, 0, 0.6), transparent),
     linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.12) 46%, rgba(0, 0, 0, 0.78));
+  --scene-light: #f4efe8;
+  --scene-shade-light:
+    radial-gradient(ellipse 46rem 30rem at 100% 0, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(ellipse 52rem 30rem at 100% 100%, rgba(255, 255, 255, 0.7), transparent),
+    linear-gradient(rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.3) 36%, rgba(255, 255, 255, 0.36) 48%, rgba(255, 255, 255, 0.86));
+  --scene-text-shadow-light: 0 0 0.6rem rgba(255, 255, 255, 0.75);
   --scene-text-shadow: 0 1px 0.4rem rgba(0, 0, 0, 0.6);
   --on-scene-line: rgba(128, 128, 128, 0.45);
 
