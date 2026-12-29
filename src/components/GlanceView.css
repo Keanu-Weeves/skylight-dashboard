@@ -65,7 +65,7 @@
 }
 
 .upcoming-list {
-  max-width: 320px; /* Closes the canyon gap */
+  max-width: 400px; /* Closes the canyon gap */
 }
 
 .list-header {
@@ -98,7 +98,7 @@
 }
 
 .event-title { flex: 1; }
-.event-date { opacity: 0.8; font-size: 1rem; text-align: right; }
+.event-date { white-space: nowrap; opacity: 0.8; font-size: 1rem; text-align: right; }
 
 /* --- TOP RIGHT (Weather & Status) --- */
 .region-top-right {

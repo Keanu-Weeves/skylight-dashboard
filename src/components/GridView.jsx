@@ -1,16 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { fetchGridEvents, createGoogleEvent } from '../services/calendarService';
+import { addDays, addMonths, dateKey, describeWhen, startOfDay, toEvent, weekDays, weekLabel } from '../lib/calendarDays';
+import MonthGrid from './MonthGrid';
+import TimeGrid from './TimeGrid';
 import './GridView.css';
 
-export default function GridView({ currentTime, weatherData, onBackSwipe, hubData, hubMembers, googleToken }) {
+export default function GridView({ currentTime = new Date(), weatherData, onBackSwipe, hubData, hubMembers, googleToken }) {
   // --- STATE ---
   const [activeView, setActiveView] = useState('week'); 
   const [viewDate, setViewDate] = useState(new Date()); 
   const [calendarEvents, setCalendarEvents] = useState([]);
+  const [todayCount, setTodayCount] = useState(0); // going up scrolls back to the current time
   const [savedCount, setSavedCount] = useState(0); // going up reloads the events
   
   // Modal States
   const [isAddEventOpen, setIsAddEventOpen] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false); // set at once, so a double tap can't save twice
   const [eventToEdit, setEventToEdit] = useState(null);
   const [isWeatherModalOpen, setIsWeatherModalOpen] = useState(false);
   const [selectedForecastDay, setSelectedForecastDay] = useState(0);
@@ -18,8 +25,7 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
   const defaultUserId = hubMembers?.length > 0 ? hubMembers[0].id : null;
   const [newEvent, setNewEvent] = useState({ title: '', date: '', start: '09:00', end: '10:00', userId: defaultUserId });
 
-  const formattedTime = (currentTime || new Date()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const HOURS = Array.from({ length: 24 }, (_, i) => i); 
+  const formattedTime = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const familyInitial = hubData?.family_name ? hubData.family_name.charAt(0).toUpperCase() : 'H';
 
   // --- FETCH GOOGLE EVENTS ---
@@ -45,124 +51,67 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
   }, [viewDate, googleToken, hubMembers, savedCount]);
 
   // --- EVENT HANDLERS ---
+  const openAddEvent = () => {
+    setNewEvent(event => ({ ...event, date: dateKey(viewDate) }));
+    setFormError('');
+    setIsAddEventOpen(true);
+  };
+
   const handleAddEvent = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
     if (!googleToken) {
-      alert("Google Calendar isn't connected right now, so this event can't be saved.");
+      setFormError("Google Calendar isn't connected right now, so this event can't be saved.");
       return;
     }
-    const startStr = `${newEvent.date}T${newEvent.start}:00`;
-    const endStr = `${newEvent.date}T${newEvent.end}:00`;
+    const start = new Date(`${newEvent.date}T${newEvent.start}:00`);
+    let end = new Date(`${newEvent.date}T${newEvent.end}:00`);
+    if (newEvent.end === '00:00' && newEvent.start !== '00:00') end = addDays(end, 1); // midnight at the end of the day
+    if (!(end > start)) {
+      setFormError('The end time needs to be after the start time.');
+      return;
+    }
     const assignedUser = hubMembers.find(u => u.id === newEvent.userId);
-    const finalTitle = assignedUser ? `${newEvent.title} - ${assignedUser.name}` : newEvent.title;
+    const title = assignedUser ? `${newEvent.title} - ${assignedUser.name}` : newEvent.title;
 
-    const eventDetails = { title: finalTitle, start: new Date(startStr), end: new Date(endStr) };
-
+    savingRef.current = true;
+    setSaving(true);
+    setFormError('');
     try {
-      await createGoogleEvent(googleToken, eventDetails);
-      setCalendarEvents(prev => [...prev, {
-        id: Date.now().toString(),
-        title: finalTitle,
-        start: eventDetails.start,
-        end: eventDetails.end,
-        userColor: assignedUser?.color || '#a0aab2',
-        isGoogle: true
-      }]);
+      const created = toEvent(await createGoogleEvent(googleToken, { title, start, end }), hubMembers);
+      if (created) setCalendarEvents(prev => [...prev, created]);
       // Load again, dropping any refresh that began before this event was saved
       setSavedCount(count => count + 1);
       setIsAddEventOpen(false);
       setNewEvent({ title: '', date: '', start: '09:00', end: '10:00', userId: defaultUserId }); 
     } catch (error) {
       console.error("Error creating event:", error);
-      alert("Failed to create event in Google Calendar.");
+      setFormError("That didn't save to Google Calendar. Check your connection and try again.");
     }
+    savingRef.current = false;
+    setSaving(false);
   };
 
-  const handlePrev = () => {
-    const newDate = new Date(viewDate);
-    if (activeView === 'day') newDate.setDate(newDate.getDate() - 1);
-    else if (activeView === 'week') newDate.setDate(newDate.getDate() - 7);
-    else newDate.setMonth(newDate.getMonth() - 1);
-    setViewDate(newDate);
-  };
-
-  const handleNext = () => {
-    const newDate = new Date(viewDate);
-    if (activeView === 'day') newDate.setDate(newDate.getDate() + 1);
-    else if (activeView === 'week') newDate.setDate(newDate.getDate() + 7);
-    else newDate.setMonth(newDate.getMonth() + 1);
-    setViewDate(newDate);
+  const move = (step) => {
+    if (activeView === 'month') setViewDate(addMonths(viewDate, step));
+    else setViewDate(addDays(viewDate, activeView === 'week' ? step * 7 : step));
   };
 
   const handleToday = () => {
-    setViewDate(new Date());
-    setActiveView('day'); 
+    setViewDate(startOfDay(currentTime));
+    setTodayCount(count => count + 1);
+  };
+
+  const openDay = (day) => {
+    setViewDate(day);
+    setActiveView('day');
   };
 
   const headerDisplay = activeView === 'month' 
     ? viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : activeView === 'week'
-      ? `Week of ${viewDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+      ? weekLabel(viewDate)
       : viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-
-  // --- RENDER HELPERS ---
-  const generateMonthGrid = () => {
-    const year = viewDate.getFullYear();
-    const month = viewDate.getMonth();
-    const firstDay = new Date(year, month, 1).getDay(); 
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const days = [];
-    
-    for (let i = 0; i < firstDay; i++) {
-      days.push(<div key={`empty-${i}`} className="month-day empty"></div>);
-    }
-    
-    for (let i = 1; i <= daysInMonth; i++) {
-      const currentCellDate = new Date(year, month, i);
-      const isToday = new Date().toDateString() === currentCellDate.toDateString();
-      const dayEvents = calendarEvents.filter((event) => event.start && event.start.toDateString() === currentCellDate.toDateString());
-
-      days.push(
-        <div key={i} className={`month-day ${isToday ? 'is-today' : ''}`}>
-          <span className="day-number">{i}</span>
-          <div className="day-events-container">
-            {dayEvents.map((evt, idx) => (
-                <div key={idx} className="calendar-event-pill" style={{ borderLeftColor: evt.userColor, backgroundColor: `${evt.userColor}22` }} onClick={() => setEventToEdit(evt)}>
-                  <span className="event-time">{evt.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
-                  <span className="event-summary">{evt.title}</span>
-                </div>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    return days;
-  };
-
-  const renderTimeBlockedEvents = (targetDate) => {
-    const dayEvents = calendarEvents.filter(e => e.start.toDateString() === targetDate.toDateString());
-    return dayEvents.map((event, idx) => {
-      const topPos = (event.start.getHours() * 60) + event.start.getMinutes();
-      const durationMins = (event.end.getTime() - event.start.getTime()) / (1000 * 60);
-      const height = Math.max(durationMins, 30); 
-      return (
-        <div key={idx} className="time-blocked-event" style={{ top: `${topPos}px`, height: `${height}px`, backgroundColor: `${event.userColor}33`, borderLeft: `4px solid ${event.userColor}`, cursor: 'pointer' }} onClick={() => setEventToEdit(event)}>
-          <span className="event-title">{event.title}</span>
-          <div className="event-meta"><span>{event.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>
-        </div>
-      );
-    });
-  };
-
-  const getWeekDays = () => {
-    const start = new Date(viewDate);
-    start.setDate(start.getDate() - start.getDay()); 
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(start);
-      d.setDate(d.getDate() + i);
-      return d;
-    });
-  };
 
   return (
     <div className="grid-view-container">
@@ -207,74 +156,25 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
         </header>
 
         <div className="calendar-controls">
-          <button className="control-btn" onClick={handlePrev}>&lt;</button>
+          <button className="control-btn" onClick={() => move(-1)} aria-label="Earlier">&lt;</button>
           <h2 className="current-month-display">{headerDisplay}</h2>
-          <button className="control-btn" onClick={handleNext}>&gt;</button>
+          <button className="control-btn" onClick={() => move(1)} aria-label="Later">&gt;</button>
           <button className="control-btn btn-today" onClick={handleToday}>Today</button>
         </div>
 
         <main className="calendar-view">
-          {activeView === 'month' && (
-            <div className="month-grid-container">
-              <div className="month-header-row">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (<div key={d} className="month-header-cell">{d}</div>))}</div>
-              <div className="month-grid-body">{generateMonthGrid()}</div>
-            </div>
+          {activeView === 'month' ? (
+            <MonthGrid date={viewDate} events={calendarEvents} now={currentTime} onSelect={setEventToEdit} onOpenDay={openDay} />
+          ) : (
+            <TimeGrid
+              key={`${activeView}-${todayCount}`}
+              days={activeView === 'week' ? weekDays(viewDate) : [viewDate]}
+              events={calendarEvents}
+              now={currentTime}
+              onSelect={setEventToEdit}
+            />
           )}
-          {activeView === 'week' && (
-            <div className="week-view-wrapper">
-              <div className="week-header-row">
-                <div className="time-header-spacer"></div>
-                {getWeekDays().map(day => {
-                  const isToday = day.toDateString() === new Date().toDateString();
-                  return (
-                    <div key={`header-${day.toISOString()}`} className="day-column-header">
-                      <span className="weekday-label">
-                        {day.toLocaleDateString('en-US', { weekday: 'short' })}
-                      </span>
-                      <span className={`date-number ${isToday ? 'is-today' : ''}`}>
-                        {day.getDate()}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* SCROLLABLE GRID */}
-              <div className="time-grid-scroll-wrapper">
-                <div className="time-column">
-                  {HOURS.map(h => (
-                    <div key={h} className="hour-slot">
-                      <span className="hour-text">
-                        {h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="days-columns-container">
-                  {getWeekDays().map(day => (
-                    <div key={`grid-${day.toISOString()}`} className="day-column">
-                      <div className="day-column-grid">
-                        {HOURS.map(h => <div key={h} className="grid-cell-line"></div>)}
-                        {renderTimeBlockedEvents(day)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-          {activeView === 'day' && (
-            <div className="time-grid-scroll-wrapper day-focus">
-              <div className="time-column">
-                {HOURS.map(h => (<div key={h} className="hour-slot">{h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`}</div>))}
-              </div>
-              <div className="day-column-grid single-day">
-                {HOURS.map(h => <div key={h} className="grid-cell-line"></div>)}
-                {renderTimeBlockedEvents(viewDate)}
-              </div>
-            </div>
-          )}
-          <button className="fab-add" onClick={() => setIsAddEventOpen(true)}>+</button>
+          <button className="fab-add" onClick={openAddEvent} aria-label="Add an event">+</button>
         </main>
       </div>
 
@@ -394,9 +294,10 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
                   ))}
                 </div>
               </div>
+              {formError && <p className="form-error" role="alert">{formError}</p>}
               <div className="modal-actions">
                 <button type="button" className="btn-close" onClick={() => setIsAddEventOpen(false)}>Cancel</button>
-                <button type="submit" className="btn-primary">Save to Google Calendar</button>
+                <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save to Google Calendar'}</button>
               </div>
             </form>
           </div>
@@ -408,10 +309,7 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
         <div className="modal-overlay" onClick={() => setEventToEdit(null)}>
           <div className="modal-content event-details-modal" onClick={(e) => e.stopPropagation()}>
             <h3 className="details-title">{eventToEdit.title}</h3>
-            <div className="details-time">
-              <strong>Date:</strong> {eventToEdit.start.toLocaleDateString()} <br/>
-              <strong>Time:</strong> {eventToEdit.start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} - {eventToEdit.end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-            </div>
+            <div className="details-time">{describeWhen(eventToEdit)}</div>
             <p className="google-warning">🗓️ <em>This is synced directly from Google Calendar.</em></p>
             <div className="modal-actions">
               <button className="btn-close" onClick={() => setEventToEdit(null)}>Close</button>

@@ -3,6 +3,7 @@
   width: 100vw;
   height: 100vh;
   background-color: #f8f9fa;
+  color-scheme: light; /* Light scrollbars and form fields on this light screen */
   color: #333;
 }
 
@@ -210,8 +211,8 @@
 .month-grid-body {
   flex: 1;
   display: grid;
+  min-height: 0;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(100px, 1fr);
 }
 
 .month-day {
@@ -220,6 +221,8 @@
   padding: 0.5rem;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .month-day.empty { background: #fafafa; }
@@ -247,16 +250,16 @@
   flex-direction: column;
   gap: 4px;
   margin-top: 0.5rem;
-  overflow-y: auto;
   flex: 1;
 }
 
-.day-events-container::-webkit-scrollbar { display: none; }
-
 .calendar-event-pill {
-  background-color: #e2f4f2;
-  border-left: 3px solid #5eb3a6;
-  padding: 2px 6px;
+  height: 22px;
+  flex-shrink: 0;
+  border: none;
+  border-left: 3px solid;
+  padding: 0 6px;
+  text-align: left;
   border-radius: 4px;
   font-size: 0.7rem;
   display: flex;
@@ -274,72 +277,58 @@
 .event-time { font-weight: 700; opacity: 0.8; }
 .event-summary { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 
+.more-events {
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: #35627f;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
 /* --- TIME GRID LAYOUT (WEEK & DAY) --- */
 .calendar-view {
   flex: 1;
+  min-height: 0; /* Lets the calendar scroll inside the screen instead of growing past it */
   display: flex;
   position: relative;
 }
 
-.week-view-wrapper {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
+.time-grid {
   flex: 1;
-}
-
-/* The Sticky Header Shelf */
-.week-header-row {
-  display: flex;
-  width: 100%;
-  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
-  z-index: 10;
-  padding-right: 12px;
-}
-
-/* Ensure the top corner and time column stay perfectly locked */
-.time-header-spacer,
-.time-column {
-  width: 75px; 
-  min-width: 75px;
-  max-width: 75px;
-  flex-shrink: 0;
-  box-sizing: border-box;
-}
-
-.time-column {
-  border-right: 1px solid #eaeaea;
-  background: #fafafa;
-  min-height: 1440px;
-  z-index: 10;
-  padding-top: 30px; /* Keeps the times pushed down evenly */
-}
-
-/* Scrollable Container */
-.time-grid-scroll-wrapper {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  flex: 1;
+  min-width: 0;
   overflow-y: auto;
   background: white;
-  border-radius: 12px;
   border: 1px solid #eaeaea;
-  align-items: flex-start;
+  border-radius: 12px;
 }
 
-/* Grid Days & Headers */
-.days-columns-container {
-  display: flex;
+.time-grid-row { display: flex; }
+
+.time-grid-days {
   flex: 1;
-  min-height: 1440px;
+  min-width: 0;
+  display: grid;
 }
 
-.day-column-header, 
-.day-column {
-  flex: 1;
+.time-gutter {
+  width: 75px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-right: 1px solid #eaeaea;
+}
+
+/* The days and all-day events stay in view while the hours scroll */
+.time-grid-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: white;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
 }
 
 .day-column-header {
@@ -351,25 +340,53 @@
   border-left: 1px solid rgba(0, 0, 0, 0.05);
 }
 
+.all-day-label {
+  padding: 8px 15px 0 0;
+  font-size: 0.75rem;
+  text-align: right;
+  color: #666;
+}
+
+.all-day-events {
+  gap: 3px 0;
+  padding: 5px 0;
+  max-height: 25vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.all-day-event {
+  height: 26px;
+  margin: 0 3px;
+  padding: 0 8px;
+  border: none;
+  border-left: 4px solid;
+  border-radius: 6px;
+  color: #333;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.time-column {
+  background: #fafafa;
+  padding-top: 30px; /* Lines up with the days */
+}
+
 .day-column {
-  border-right: 1px solid #eaeaea;
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
   padding-top: 30px; /* Allows 12 AM to breathe while borders touch header */
   border-left: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.day-column:last-child { border-right: none; }
-
 .day-column-grid {
   position: relative;
-  flex: 1;
   height: 1440px;
-  min-height: 1440px;
-  flex-shrink: 0;
 }
-
-.single-day { margin-top: 0; }
 
 .weekday-label {
   font-size: 0.85rem;
@@ -406,10 +423,6 @@
   box-sizing: border-box;
 }
 
-.hour-slot {
-  padding-left: 8px;
-}
-
 .grid-cell-line {
   border-top: 1px solid rgba(0, 0, 0, 0.05);
 }
@@ -427,15 +440,24 @@
 /* ABSOLUTELY POSITIONED EVENTS */
 .time-blocked-event {
   position: absolute;
-  left: 4px;
-  right: 4px;
+  box-sizing: border-box;
+  border: none;
+  border-left: 4px solid var(--event-color);
   border-radius: 6px;
   padding: 4px 8px;
   display: flex;
   flex-direction: column;
+  /* White underneath, so the hour lines don't cross the text */
+  background: linear-gradient(var(--event-tint), var(--event-tint)), white;
   box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  text-align: left;
   overflow: hidden;
-  z-index: 5;
+  cursor: pointer;
+}
+
+.time-blocked-event .event-title {
+  width: 100%;
+  flex: none;
 }
 
 .event-title {
@@ -447,25 +469,36 @@
   overflow: hidden;
 }
 
-.event-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: auto;
-}
-
-.event-meta span {
-  font-size: 0.7rem;
+.event-start {
+  font-size: 0.75rem;
   color: #555;
 }
 
-.event-avatar { font-size: 1rem !important; }
+.now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #dc2626;
+  pointer-events: none;
+}
+
+.now-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: inherit;
+}
 
 /* --- MODALS & FABS --- */
 .fab-add {
   position: absolute;
-  bottom: 2rem;
-  right: 2rem;
+  bottom: 4rem; /* Clears the settings button */
+  right: 1.5rem;
   width: 60px;
   height: 60px;
   border-radius: 50%;
@@ -525,6 +558,14 @@
   border: 1px solid #ccc;
   border-radius: 8px;
   font-size: 1rem;
+}
+
+.form-error {
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.9rem;
 }
 
 .time-inputs {

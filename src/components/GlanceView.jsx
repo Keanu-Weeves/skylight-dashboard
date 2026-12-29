@@ -1,3 +1,4 @@
+import { upcomingLabel } from '../lib/calendarDays';
 import './GlanceView.css';
 
 export default function GlanceView({ currentTime, weatherData, activeLocation, hubData, upcomingEvents = [], goToScreen }) {
@@ -28,6 +29,7 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
   };
 
   const currentVideo = videoMap[period];
+  const comingUp = upcomingEvents.filter((event) => event.end > currentTime).slice(0, 4);
 
   return (
     <div className="glance-container">
@@ -53,12 +55,12 @@ export default function GlanceView({ currentTime, weatherData, activeLocation, h
           <div className="upcoming-list">
             <h3 className="list-header">UPCOMING</h3>
             <hr className="divider" />
-              {upcomingEvents.length > 0 ? (
-                upcomingEvents.slice(0, 4).map((evt, idx) => (
-                  <div key={idx} className="event-row">
+              {comingUp.length > 0 ? (
+                comingUp.map((evt) => (
+                  <div key={evt.id} className="event-row">
                     <span className="event-dot" style={{ backgroundColor: evt.userColor || 'rgba(255, 255, 255, 0.5)'}}></span>
                     <span className="event-title" style={{ color: "white"}}>{evt.title}</span>
-                    <span className="event-date" style={{ color: "white"}}>{evt.date}</span>
+                    <span className="event-date" style={{ color: "white"}}>{upcomingLabel(evt, currentTime)}</span>
                   </div>
                 ))
               ) : (
