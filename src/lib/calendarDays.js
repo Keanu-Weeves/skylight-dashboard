@@ -1,0 +1,173 @@
+// Works out which day, row and column each calendar event belongs in. Everything uses this device's time zone.
+
+const DAY_MINUTES = 24 * 60;
+const SHORTEST = 30; // minutes tall, so that a short event can still be read
+const DEFAULT_COLOR = '#a0aab2';
+
+export const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+export const startOfDay = (date) => addDays(date, 0);
+export const formatTime = (date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** The local date as YYYY-MM-DD, the format date inputs use. */
+export const dateKey = (date) =>
+  `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/** The same day in another month, or that month's last day if it's shorter. */
+export function addMonths(date, months) {
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
+}
+
+export const weekDays = (date) => Array.from({ length: 7 }, (_, i) => addDays(date, i - date.getDay()));
+
+/** The month as rows of seven days, with null for days outside it. */
+export function monthWeeks(date) {
+  const first = new Date(date.getFullYear(), date.getMonth(), 1);
+  const count = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const rows = Math.ceil((first.getDay() + count) / 7);
+  return Array.from({ length: rows }, (_, row) => Array.from({ length: 7 }, (_, column) => {
+    const day = row * 7 + column - first.getDay();
+    return day >= 0 && day < count ? addDays(first, day) : null;
+  }));
+}
+
+export function weekLabel(date) {
+  const days = weekDays(date);
+  const [first, last] = [days[0], days[6]];
+  const month = (d) => d.toLocaleDateString('en-US', { month: 'short' });
+  const year = first.getFullYear() === last.getFullYear() ? '' : `, ${first.getFullYear()}`;
+  const end = first.getMonth() === last.getMonth() ? last.getDate() : `${month(last)} ${last.getDate()}`;
+  return `${month(first)} ${first.getDate()}${year} – ${end}, ${last.getFullYear()}`;
+}
+
+/** The family member an event is for: the name after the dash, which HearthOS adds, or else one mentioned in the title. */
+export function findMember(title, members = []) {
+  const text = (title ?? '').normalize('NFC').toLowerCase();
+  const named = members
+    .map((member) => ({ member, name: (member.name ?? '').trim().normalize('NFC').toLowerCase() }))
+    .filter(({ name }) => name)
+    .sort((a, b) => b.name.length - a.name.length); // "Mary Ann" before "Ann"
+  const mentions = ({ name }) => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(text);
+  };
+  return (named.find(({ name }) => text.trimEnd().endsWith(`- ${name}`)) ?? named.find(mentions))?.member;
+}
+
+// An all-day date has no time zone. Reading "2026-12-29" as a Date would make it midnight UTC, the evening before in America.
+function parseTime(time) {
+  if (time?.dateTime) return new Date(time.dateTime);
+  const [year, month, day] = (time?.date ?? '').split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** An event from Google in the form the screens use, or null if it has no usable start. All-day events end at the start of the day after. */
+export function toEvent(item, members) {
+  const start = parseTime(item.start);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = parseTime(item.end);
+  const title = item.summary || 'Untitled Event';
+  const member = findMember(title, members);
+  return {
+    id: item.id,
+    title,
+    start,
+    end: end >= start ? end : start,
+    allDay: !item.start.dateTime,
+    userColor: member?.color || DEFAULT_COLOR,
+  };
+}
+
+// Belongs in the row above the hours: all-day events, and timed ones that last a day or more
+const isBanner = (event) => event.allDay || event.end - event.start >= DAY_MINUTES * 60 * 1000;
+
+const touchesDay = (event, day) => {
+  const [from, to] = [startOfDay(day), addDays(day, 1)];
+  return event.start < to && (event.end > from || (event.start >= from && event.end >= from));
+};
+
+// Earliest first, and the longest first when they start together
+const inOrder = (a, b) => a.start - b.start || b.end - a.end;
+
+/** What a month's square lists: all-day events on each day they cover, then the day's other events by time. */
+export function monthEvents(events, day) {
+  const key = dateKey(day);
+  const banners = events.filter((e) => isBanner(e) && touchesDay(e, day)).sort(inOrder);
+  return [...banners, ...events.filter((e) => !isBanner(e) && dateKey(e.start) === key).sort(inOrder)];
+}
+
+/** Places all-day events across these days, giving a new row to any that would overlap. */
+export function bannerLayout(events, days) {
+  const lanes = []; // the last day used in each row
+  return events.filter(isBanner).sort(inOrder).flatMap((event) => {
+    const covered = days.flatMap((day, i) => (touchesDay(event, day) ? [i] : []));
+    if (covered.length === 0) return [];
+    const [from, to] = [covered[0], covered[covered.length - 1]];
+    const free = lanes.findIndex((last) => last < from);
+    const lane = free === -1 ? lanes.length : free;
+    lanes[lane] = to;
+    return [{
+      event, from, to, lane,
+      continuesBefore: event.start < startOfDay(days[0]),
+      continuesAfter: event.end > addDays(days[days.length - 1], 1),
+    }];
+  });
+}
+
+const minutesIntoDay = (date) => date.getHours() * 60 + date.getMinutes();
+
+/** Places a day's timed events, in minutes from midnight. Events that would overlap share the width. */
+export function timedLayout(events, day) {
+  const [dayStart, dayEnd] = [startOfDay(day), addDays(day, 1)];
+  const placed = events
+    .filter((event) => !isBanner(event) && touchesDay(event, day))
+    .sort(inOrder)
+    .map((event) => {
+      const from = event.start < dayStart ? 0 : minutesIntoDay(event.start);
+      const to = event.end >= dayEnd ? DAY_MINUTES : minutesIntoDay(event.end);
+      const top = Math.min(from, DAY_MINUTES - SHORTEST);
+      // When the clocks go back, an event can end earlier on the clock than it began
+      return { event, top, height: Math.max(to - top, SHORTEST), column: 0, columns: 1 };
+    })
+    .sort((a, b) => a.top - b.top);
+
+  let group = []; // events that overlap, directly or through one another
+  let columnEnds = [];
+  const finishGroup = () => {
+    group.forEach((item) => { item.columns = columnEnds.length; });
+    group = [];
+    columnEnds = [];
+  };
+  for (const item of placed) {
+    if (columnEnds.every((end) => end <= item.top)) finishGroup();
+    const free = columnEnds.findIndex((end) => end <= item.top);
+    item.column = free === -1 ? columnEnds.length : free;
+    columnEnds[item.column] = item.top + item.height;
+    group.push(item);
+  }
+  finishGroup();
+  return placed;
+}
+
+/** When an upcoming event is, as briefly as Home needs. */
+export function upcomingLabel(event, now) {
+  const today = startOfDay(now);
+  if (!event.allDay && event.start <= now) return 'Now';
+  const isToday = event.start < addDays(today, 1);
+  if (event.allDay && isToday) return 'Today';
+  const time = event.allDay ? '' : formatTime(event.start);
+  if (isToday) return time;
+  let day = event.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (event.start < addDays(today, 2)) day = 'Tomorrow';
+  else if (event.start < addDays(today, 7)) day = event.start.toLocaleDateString('en-US', { weekday: 'short' });
+  return `${day} ${time}`.trim();
+}
+
+/** An event's full date and time. */
+export function describeWhen({ start, end, allDay }) {
+  const day = (date) => date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const lastDay = allDay ? addDays(end, -1) : end;
+  const sameDay = lastDay < start || dateKey(start) === dateKey(lastDay);
+  if (allDay) return `${day(start)}${sameDay ? '' : ` – ${day(lastDay)}`}, all day`;
+  return `${day(start)}, ${formatTime(start)} – ${sameDay ? '' : `${day(end)}, `}${formatTime(end)}`;
+}

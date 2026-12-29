@@ -78,7 +78,7 @@ Never add `VITE_` to the Google names. Vite puts anything with that prefix in th
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server function, the database script and when tasks reset.
+Run the tests with `npm test`. They cover the server function, the database script, when tasks reset and where calendar events are placed.
 
 ### Tables
 

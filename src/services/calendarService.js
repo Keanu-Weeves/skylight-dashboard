@@ -1,73 +1,32 @@
-// Used by App.jsx to feed the GlanceView
-export async function fetchUpcomingCalendarEvents(providerToken, members = []) {
-  if (!providerToken) return [];
+import { toEvent } from '../lib/calendarDays';
 
-  const now = new Date().toISOString();
-  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(now)}&singleEvents=true&orderBy=startTime&maxResults=8`;
+const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${providerToken}` } });
+async function fetchEvents(providerToken, params, members) {
+  const query = new URLSearchParams({ ...params, singleEvents: 'true', orderBy: 'startTime' });
+  const response = await fetch(`${EVENTS_URL}?${query}`, { headers: { Authorization: `Bearer ${providerToken}` } });
   if (!response.ok) throw new Error(`Google Calendar answered ${response.status}`);
 
   const data = await response.json();
-  const today = new Date();
-  const tomorrow = new Date();
-  tomorrow.setDate(today.getDate() + 1);
+  return (data.items || []).map((item) => toEvent(item, members)).filter(Boolean);
+}
 
-  return (data.items || []).map((item) => {
-    const startString = item.start?.dateTime || item.start?.date;
-    const eventDate = new Date(startString);
-
-    let dateLabel;
-    if (eventDate.toDateString() === today.toDateString()) dateLabel = "Today";
-    else if (eventDate.toDateString() === tomorrow.toDateString()) dateLabel = "Tomorrow";
-    else dateLabel = eventDate.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
-
-    const matchedMember = members.find((member) =>
-      item.summary?.toLowerCase().includes(member.name?.trim().toLowerCase())
-    );
-
-    return {
-      id: item.id,
-      title: item.summary || "Untitled Event",
-      date: dateLabel,
-      userColor: matchedMember?.color || "#e2e8f0",
-    };
-  });
+// Used by App.jsx to feed the GlanceView
+export async function fetchUpcomingCalendarEvents(providerToken, members = []) {
+  if (!providerToken) return [];
+  return fetchEvents(providerToken, { timeMin: new Date().toISOString(), maxResults: 8 }, members);
 }
 
 // Used by GridView.jsx to pull the full calendar blocks
 export async function fetchGridEvents(providerToken, timeMin, timeMax, members = []) {
   if (!providerToken) return [];
-  
-  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${timeMin.toISOString()}&timeMax=${timeMax.toISOString()}&singleEvents=true&orderBy=startTime`;
-
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${providerToken}` } });
-  if (!response.ok) throw new Error(`Google Calendar answered ${response.status}`);
-  
-  const data = await response.json();
-  
-  return (data.items || []).map(item => {
-    const matchedMember = members.find((member) =>
-      item.summary?.toLowerCase().includes(member.name?.trim().toLowerCase())
-    );
-
-    return {
-      id: item.id,
-      title: item.summary || "Untitled Event",
-      start: new Date(item.start.dateTime || item.start.date),
-      end: new Date(item.end.dateTime || item.end.date),
-      userColor: matchedMember?.color || "#a0aab2",
-      userId: matchedMember?.id || null,
-      isGoogle: true
-    };
-  });
+  // Google sends only 250 events unless asked for more, and 2500 is its limit
+  return fetchEvents(providerToken, { timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), maxResults: 2500 }, members);
 }
 
 // Used by GridView.jsx to POST new events back to Google
 export async function createGoogleEvent(providerToken, eventDetails) {
-  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events`;
-  
-  const response = await fetch(url, {
+  const response = await fetch(EVENTS_URL, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${providerToken}`,
