@@ -60,6 +60,12 @@ export const SCENES = {
   evening: { name: 'Rainy night', video: 'evening', tone: 'dark' },
   morning: { name: 'Forest', video: 'morning', tone: 'dark' },
   night: { name: 'Night sky', video: 'night', tone: 'dark' },
+  wildflowers: { name: 'Wildflowers', video: 'wildflowers', tone: 'dark' },
+  meadow: { name: 'Green meadow', video: 'meadow', tone: 'dark' },
+  window: { name: 'Open window', video: 'window', tone: 'light' },
+  snowfall: { name: 'Snowfall', video: 'snowfall', tone: 'light' },
+  clouds: { name: 'White clouds', video: 'clouds', tone: 'light' },
+  beach: { name: 'White sand beach', video: 'beach', tone: 'light' },
   daybreak: { name: 'Daybreak', tone: 'light', colors: ['#f7e6d4', '#f2c6aa', '#fbf3e6', '#e6cfe0'] },
   seaglass: { name: 'Sea glass', tone: 'light', colors: ['#dcebe6', '#b2dad3', '#f1f6ee', '#c2d6ea'] },
   aurora: { name: 'Aurora', tone: 'dark', colors: ['#08151c', '#145442', '#3a2b61', '#0e3550'] },
@@ -70,8 +76,8 @@ export const SCENES = {
 
 export const SCENE_GROUPS = [
   { name: 'Cozy fires', scenes: ['hearth', 'afternoon', 'evening'] },
-  { name: 'Nature', scenes: ['morning', 'night'] },
-  { name: 'Bright and airy', scenes: ['daybreak', 'seaglass'] },
+  { name: 'Nature', scenes: ['morning', 'meadow', 'wildflowers', 'night'] },
+  { name: 'Bright and airy', scenes: ['window', 'snowfall', 'clouds', 'beach', 'daybreak', 'seaglass'] },
   { name: 'Soft and dark', scenes: ['aurora', 'dusk'] },
   { name: 'Simple', scenes: ['day', 'none'] },
 ];

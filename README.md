@@ -18,7 +18,7 @@ Swipe between four screens, or use the menu:
 | **Kitchen**  | A weekly menu, and a grocery list grouped by category                                  |
 
 - **Every screen has its own look.** Pick from six themes, each in light and dark, or let Auto go dark at sunset. The choice is saved on that device, so the kitchen display can be light while a tablet is dark.
-- **Scenes set the mood.** Choose a fireplace, a forest, a night sky or soft moving color, or let the scene follow the time of day.
+- **Scenes set the mood.** Choose a fireplace, a forest, a snowfall, a bright beach or soft moving color, or let the scene follow the time of day.
 - **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
 - **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.

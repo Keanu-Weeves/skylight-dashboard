@@ -23,11 +23,12 @@
 }
 
 .scene[data-tone='dark'] { background: var(--scene-dark); color: var(--on-scene-dark); text-shadow: var(--scene-text-shadow); }
-.scene[data-tone='light'] { color: var(--on-scene-light); }
+.scene[data-tone='light'] { background: var(--scene-light); color: var(--on-scene-light); text-shadow: var(--scene-text-shadow-light); }
 
 .scene video, .scene-shade, .soft-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .scene video { object-fit: cover; }
 .scene-shade { background: var(--scene-shade); }
+.scene[data-tone='light'] .scene-shade { background: var(--scene-shade-light); }
 
 /* Slow-moving color. Only transforms are animated, which costs a wall display very little. */
 .soft-scene { overflow: hidden; background: var(--base); }
