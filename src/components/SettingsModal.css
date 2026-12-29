@@ -105,3 +105,11 @@
 }
 
 .save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.settings-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.6);
+}
+
+.settings-back { width: 100%; margin-top: 1rem; }

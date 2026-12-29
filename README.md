@@ -10,15 +10,16 @@ I designed and built it for my own family as a homemade take on the Skylight Cal
 
 Swipe between three screens:
 
-| Screen       | What's on it                                                                                          |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| **Tasks**    | One-off, daily, weekly and monthly tasks, a weekly menu, and a grocery list grouped by category       |
-| **Home**     | The time, weather, next few events and news headlines, over a video that changes with the time of day |
-| **Calendar** | Day, week and month views, new events, and a 7-day forecast                                           |
+| Screen       | What's on it                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| **Tasks**    | One-off, daily, weekly and monthly tasks, a weekly menu, and a grocery list grouped by category |
+| **Home**     | The time, weather and next few events, over a video that changes with the time of day           |
+| **Calendar** | Day, week and month views, new events, and a 7-day forecast                                     |
 
 - **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
 - **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
+- **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones on Sunday and monthly ones on the 1st.
 - **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
 
 ## Built with
@@ -28,8 +29,6 @@ Swipe between three screens:
 - **Google Calendar API** for events
 - **Open-Meteo** for weather
 - **Framer Motion** for swiping between screens
-
-News headlines come from the New York Times RSS feed, through rss2json.
 
 ## Run it yourself
 
@@ -79,21 +78,23 @@ Never add `VITE_` to the Google names. Vite puts anything with that prefix in th
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the server function's tests with `npm test`.
+Run the tests with `npm test`. They cover the server function, the database script and when tasks reset.
 
 ### Tables
 
-There's no migration file yet. These are the columns the app uses:
+These are the columns the app uses:
 
-| Table         | Columns                                                                           |
-| ------------- | --------------------------------------------------------------------------------- |
-| `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`                               |
-| `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`                                         |
-| `tasks`       | `id`, `hub_id`, `title`, `frequency`, `assigned_to`, `is_completed`, `created_at` |
-| `meals`       | `id`, `hub_id`, `title`, `day_of_week`, `emoji`                                   |
-| `groceries`   | `id`, `hub_id`, `item_name`, `category`, `is_checked`, `created_at`               |
+| Table         | Columns                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`, `created_at`                                 |
+| `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`, `created_at`                                           |
+| `tasks`       | `id`, `hub_id`, `title`, `frequency`, `assigned_to`, `is_completed`, `completed_at`, `created_at` |
+| `meals`       | `id`, `hub_id`, `title`, `day_of_week`, `emoji`                                                   |
+| `groceries`   | `id`, `hub_id`, `item_name`, `category`, `is_checked`, `created_at`                               |
 
 `is_completed` and `is_checked` should default to `false`, and `id` and `created_at` should fill themselves in.
+
+Then run [`20261229000000_protect_family_data.sql`](supabase/migrations/20261229000000_protect_family_data.sql) in Supabase's SQL editor. It limits each account to one hub, adds `tasks.completed_at` and creates the `save_hub` function that Settings uses. Run it before deploying a version of the app that needs it.
 
 **Turn on row level security for every table**, with policies that limit each hub to its owner. The anon key is visible to anyone who opens the app, so those policies are what keep a family's data private. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
 
@@ -101,9 +102,6 @@ There's no migration file yet. These are the columns the app uses:
 
 HearthOS works, and I'm still finishing it. Known gaps:
 
-- The food recall screen and the grocery QR code are mock-ups.
-- Saving settings gives family members new IDs, so tasks can lose the person they were assigned to.
-- Finished daily, weekly and monthly tasks don't reset by themselves.
 - Each hub belongs to one account, so a family shares a single sign-in.
 
 Next up is a demo mode, so people can try it without signing in.

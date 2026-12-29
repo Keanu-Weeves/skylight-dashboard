@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabaseClient';
+import { isDone } from '../lib/routines';
 import './TaskView.css';
 
 // First letter of the name, or the chosen avatar if the name is blank
 const badgeText = (member) => member.name?.trim().charAt(0).toUpperCase() || member.avatar;
 
-export default function TaskView({ hubData, hubMembers = [] }) {
+const NOT_SAVED = "That change didn't save, so it was undone. Check your connection and try again.";
+
+export default function TaskView({ hubData, hubMembers = [], currentTime, timeZone }) {
   const [activeTab, setActiveTab] = useState('chores');
   
   // --- REAL-TIME DATA STATES ---
@@ -17,6 +20,9 @@ export default function TaskView({ hubData, hubMembers = [] }) {
   const [selectedAssignee, setSelectedAssignee] = useState('all');
   const [activeModal, setActiveModal] = useState(null); // 'task', 'meal', 'grocery', or null
   const [saveError, setSaveError] = useState('');
+  const [notice, setNotice] = useState(''); // a change to a list that didn't save
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0); // going up loads the lists again
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false); // set at once, so a double tap can't save twice
 
@@ -42,6 +48,7 @@ export default function TaskView({ hubData, hubMembers = [] }) {
       if (tasksRes.data) setTasks(tasksRes.data);
       if (mealsRes.data) setMeals(mealsRes.data);
       if (groceriesRes.data) setGroceries(groceriesRes.data);
+      setLoadFailed(Boolean(tasksRes.error || mealsRes.error || groceriesRes.error));
     };
 
     fetchAllData();
@@ -62,15 +69,22 @@ export default function TaskView({ hubData, hubMembers = [] }) {
       .subscribe();
 
     return () => supabase.removeChannel(hubChannel);
-  }, [hubData]);
+  }, [hubData, attempt]);
 
   // --- UNIVERSAL CRUD HANDLERS ---
   const toggleStatus = async (table, id, currentStatus, stateSetter) => {
     const column = table === 'tasks' ? 'is_completed' : 'is_checked';
-    // Optimistic UI
-    stateSetter(prev => prev.map(item => item.id === id ? { ...item, [column]: !currentStatus } : item));
+    const show = (status) => stateSetter(prev => prev.map(item => item.id === id
+      // The database records the real time; this one is for the screen until that arrives
+      ? { ...item, [column]: status, ...(table === 'tasks' && { completed_at: status ? new Date().toISOString() : null }) }
+      : item));
+    setNotice('');
+    show(!currentStatus); // Optimistic UI
     const { error } = await supabase.from(table).update({ [column]: !currentStatus }).eq('id', id);
-    if (error) stateSetter(prev => prev.map(item => item.id === id ? { ...item, [column]: currentStatus } : item));
+    if (error) {
+      show(currentStatus);
+      setNotice(NOT_SAVED);
+    }
   };
 
   // Puts items back after a failed delete, skipping any that are already on screen
@@ -78,18 +92,31 @@ export default function TaskView({ hubData, hubMembers = [] }) {
     stateSetter(prev => [...prev, ...removed.filter(r => !prev.some(item => item.id === r.id))]);
 
   const deleteItem = async (table, item, stateSetter) => {
+    setNotice('');
     stateSetter(prev => prev.filter(i => i.id !== item.id));
     const { error } = await supabase.from(table).delete().eq('id', item.id);
-    if (error) restoreItems(stateSetter, [item]);
+    if (error) {
+      restoreItems(stateSetter, [item]);
+      setNotice(NOT_SAVED);
+    }
   };
 
   const clearCheckedGroceries = async () => {
     const checked = groceries.filter(g => g.is_checked);
     if (checked.length === 0) return;
     const checkedIds = checked.map(g => g.id);
+    setNotice('');
     setGroceries(prev => prev.filter(g => !checkedIds.includes(g.id)));
     const { error } = await supabase.from('groceries').delete().in('id', checkedIds);
-    if (error) restoreItems(setGroceries, checked);
+    if (error) {
+      restoreItems(setGroceries, checked);
+      setNotice(NOT_SAVED);
+    }
+  };
+
+  const openTab = (name) => {
+    setNotice('');
+    setActiveTab(name);
   };
 
   // --- CREATION SUBMIT HANDLERS ---
@@ -165,9 +192,10 @@ export default function TaskView({ hubData, hubMembers = [] }) {
     if (taskList.length === 0) return <p className="empty-state">{emptyMsg}</p>;
     return taskList.map(task => {
       const assignee = hubMembers.find(m => m.id === task.assigned_to);
+      const done = isDone(task, currentTime, timeZone);
       return (
-        <label key={task.id} className={`glass-checkbox-item ${task.is_completed ? 'checked' : ''}`}>
-          <input type="checkbox" checked={task.is_completed} onChange={() => toggleStatus('tasks', task.id, task.is_completed, setTasks)} />
+        <label key={task.id} className={`glass-checkbox-item ${done ? 'checked' : ''}`}>
+          <input type="checkbox" checked={done} onChange={() => toggleStatus('tasks', task.id, done, setTasks)} />
           <span className="custom-checkbox"></span>
           <span className="task-text">{task.title}</span>
           {assignee && <span className="avatar-badge" style={{ backgroundColor: assignee.color }}>{badgeText(assignee)}</span>}
@@ -271,7 +299,7 @@ export default function TaskView({ hubData, hubMembers = [] }) {
             <div className="glass-header">
               <div className="header-titles">
                 <h2>Grocery List</h2>
-                <p>Syncs in real-time to your phone</p>
+                <p>Shared across your screens</p>
               </div>
               <div className="header-actions">
                 <button className="btn-glass-ghost" onClick={clearCheckedGroceries}>Clear Checked</button>
@@ -279,8 +307,7 @@ export default function TaskView({ hubData, hubMembers = [] }) {
               </div>
             </div>
             
-            <div className="grocery-layout">
-              <div className="grocery-categories">
+            <div className="grocery-categories">
                 {Object.keys(groceriesByCategory).length === 0 ? (
                   <p className="empty-state">Your grocery list is empty. Time to restock!</p>
                 ) : (
@@ -300,40 +327,6 @@ export default function TaskView({ hubData, hubMembers = [] }) {
                     </div>
                   ))
                 )}
-              </div>
-
-              <div className="grocery-qr-sidebar">
-                <div className="glass-panel qr-box">
-                  <div className="qr-placeholder">
-                    <div className="mock-qr-pattern"></div>
-                  </div>
-                  <h4>Take it to go</h4>
-                  <p>Scan to open this list on your mobile device.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'recalls':
-        // FDA Feed remains a visual mock until wired to an external API
-        return (
-          <div className="glass-tab-content fade-in">
-            <div className="glass-header">
-              <div className="header-titles">
-                <h2>Active Recalls</h2>
-                <p className="live-status"><span className="pulse-dot"></span> Live FDA Feed</p>
-              </div>
-            </div>
-            
-            <div className="recall-feed">
-              <div className="glass-panel recall-alert severity-high">
-                <div className="alert-icon">⚠️</div>
-                <div className="alert-content">
-                  <strong>Class I Recall: Organic Romaine Lettuce</strong>
-                  <p>Potential E. Coli contamination. Discard immediately.</p>
-                </div>
-              </div>
             </div>
           </div>
         );
@@ -348,14 +341,19 @@ export default function TaskView({ hubData, hubMembers = [] }) {
       <nav className="glass-sidebar">
         <div className="sidebar-logo calligraphy-e">H</div>
         <div className="nav-items">
-          <button className={`glass-nav-btn ${activeTab === 'chores' ? 'active' : ''}`} onClick={() => setActiveTab('chores')}>🧹 Tasks</button>
-          <button className={`glass-nav-btn ${activeTab === 'meals' ? 'active' : ''}`} onClick={() => setActiveTab('meals')}>🍽️ Meals</button>
-          <button className={`glass-nav-btn ${activeTab === 'groceries' ? 'active' : ''}`} onClick={() => setActiveTab('groceries')}>🛒 Groceries</button>
-          <button className={`glass-nav-btn ${activeTab === 'recalls' ? 'active' : ''}`} onClick={() => setActiveTab('recalls')}>⚠️ Recalls</button>
+          <button className={`glass-nav-btn ${activeTab === 'chores' ? 'active' : ''}`} onClick={() => openTab('chores')}>🧹 Tasks</button>
+          <button className={`glass-nav-btn ${activeTab === 'meals' ? 'active' : ''}`} onClick={() => openTab('meals')}>🍽️ Meals</button>
+          <button className={`glass-nav-btn ${activeTab === 'groceries' ? 'active' : ''}`} onClick={() => openTab('groceries')}>🛒 Groceries</button>
         </div>
       </nav>
 
       <main className="glass-main-area">
+        {loadFailed && (
+          <p className="list-notice" role="alert">
+            Some of your lists couldn't load. <button onClick={() => setAttempt(n => n + 1)}>Try again</button>
+          </p>
+        )}
+        {notice && <p className="list-notice" role="alert">{notice}</p>}
         {renderContent()}
       </main>
 

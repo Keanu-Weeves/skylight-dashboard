@@ -1,10 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import { fetchUpcomingCalendarEvents } from './services/calendarService';
 import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
+import { fetchHub } from './services/hubService';
 import { fetchLocalWeather } from './services/weatherService';
 import { motion, AnimatePresence } from 'framer-motion';
 import LoginScreen from './LoginScreen';
+import ConnectionProblem from './components/ConnectionProblem';
 import SettingsModal from './components/SettingsModal';
 import GlanceView from './components/GlanceView';
 import GridView from './components/GridView';
@@ -12,17 +15,26 @@ import TaskView from './components/TaskView';
 import './App.css';
 
 const screens = ['tasks', 'glance', 'grid'];
+const NO_MEMBERS = [];
+const RETRY_MS = 30 * 1000;
 
 export default function App() {
   // --- AUTHENTICATION & HUB STATE ---
   const [session, setSession] = useState(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
-  const [hasHubSetup, setHasHubSetup] = useState(false);
-  const [hubData, setHubData] = useState(null);
-  const [hubMembers, setHubMembers] = useState([]);
+  const [authFailure, setAuthFailure] = useState(null); // a new object each time the sign-in can't be checked
+  const [hubState, setHubState] = useState({}); // { userId, status: 'ready' | 'setup' | 'unreachable', hub, members }
+  const [attempt, setAttempt] = useState(0); // going up tries to connect again
   const [showSettings, setShowSettings] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const { googleToken, needsReconnect } = useGoogleToken(session);
+
+  const userId = session?.user?.id;
+  const accessToken = session?.access_token;
+  const hubStatus = hubState.userId === userId ? hubState.status : undefined;
+  const hubData = hubStatus === 'ready' ? hubState.hub : null;
+  const hubMembers = hubStatus === 'ready' ? hubState.members : NO_MEMBERS;
+  const connectionFailure = session ? (hubStatus === 'unreachable' ? hubState : null) : authFailure;
 
   // --- DASHBOARD NAVIGATION STATE ---
   const [currentIndex, setCurrentIndex] = useState(1);
@@ -32,40 +44,49 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [weatherData, setWeatherData] = useState(null);
 
-  // Auth & Database Listener
+  // Listen for sign-ins / sign-outs
   useEffect(() => {
-    const checkHub = async (userId) => {
-      // Fetch the user's specific hub settings
-      const { data: hub } = await supabase.from('hubs').select('*').eq('owner_id', userId).single();
-      
-      if (hub) {
-        // If hub exists, fetch members
-        const { data: members } = await supabase.from('hub_members').select('*').eq('hub_id', hub.id);
-        
-        setHubData(hub);
-        setHubMembers(members || []);
-        setHasHubSetup(true);
-      } else {
-        setHasHubSetup(false);
-      }
-      setLoadingAuth(false);
-    };
-
-    // Check on initial load
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) checkHub(session.user.id);
-      else setLoadingAuth(false);
-    });
-
-    // Listen for sign-ins / sign-outs
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) checkHub(session.user.id);
+      if (session) setAuthFailure(null);
     });
-
     return () => subscription.unsubscribe();
   }, []);
+
+  // Check for a saved sign-in. Failing to renew it is not the same as being signed out.
+  useEffect(() => {
+    supabase.auth.getSession()
+      .catch((error) => ({ data: { session: null }, error }))
+      .then(({ data: { session }, error }) => {
+        if (session) setSession(session);
+        setAuthFailure(!session && isAuthRetryableFetchError(error) ? {} : null);
+        setLoadingAuth(false);
+      });
+  }, [attempt]);
+
+  // Load the hub, and again each time the sign-in renews (about hourly) to pick up changes from other screens
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    fetchHub(userId).then(
+      ({ hub, members }) => {
+        if (active) setHubState({ userId, status: hub ? 'ready' : 'setup', hub, members });
+      },
+      (error) => {
+        console.error('Failed to load the hub:', error);
+        // Whatever is already on screen stays there
+        if (active) setHubState((was) => (was.userId === userId && was.status && was.status !== 'unreachable' ? was : { userId, status: 'unreachable' }));
+      },
+    );
+    return () => { active = false; };
+  }, [userId, accessToken, attempt]);
+
+  // Try again a while after each failure. Waiting for one try to finish keeps slow ones from piling up.
+  useEffect(() => {
+    if (!connectionFailure) return;
+    const retry = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+    return () => clearTimeout(retry);
+  }, [connectionFailure]);
 
   // Source of truth for the clock
   useEffect(() => {
@@ -134,14 +155,13 @@ export default function App() {
   };
 
   const renderScreen = () => {
-    if (screens[currentIndex] === 'tasks') return <TaskView hubData={hubData} hubMembers={hubMembers} />;
+    if (screens[currentIndex] === 'tasks') return <TaskView hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={weatherData?.timeZone} />;
     if (screens[currentIndex] === 'glance') return (
       <GlanceView
         currentTime={currentTime}
         weatherData={weatherData}
         activeLocation={hubData ? hubData.weather_location : 'Dawsonville, GA'}
         hubData={hubData}
-        hubMembers={hubMembers}
         upcomingEvents={upcomingEvents}
         goToScreen={handleManualNavigate}
       />
@@ -161,7 +181,9 @@ export default function App() {
   // --- APP ROUTER ---
 
   // Checking keys on initial load
-  if (loadingAuth) {
+  if (connectionFailure) return <ConnectionProblem onRetry={() => setAttempt((n) => n + 1)} />;
+
+  if (loadingAuth || (session && !hubStatus)) {
     return (
       <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#000', color: '#fff' }}>
         Igniting HearthOS...
@@ -175,7 +197,7 @@ export default function App() {
   }
 
   // Logged in, but needs to set up Hub
-  if (session && !hasHubSetup) {
+  if (hubStatus === 'setup') {
     return (
       <SettingsModal 
         session={session} 

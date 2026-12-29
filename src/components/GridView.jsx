@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { fetchGridEvents, createGoogleEvent } from '../services/calendarService';
 import './GridView.css';
 
@@ -171,7 +171,7 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
           <svg viewBox="0 0 100 100" width="55" height="55" xmlns="http://www.w3.org/2000/svg">
             <text x="50" y="55" className="calligraphy-e" textAnchor="middle" dominantBaseline="middle">{familyInitial}</text>
           </svg>
-          <img className="brand-logo" src='public\logo.svg' alt="HearthOS Logo" />
+          <img className="brand-logo" src="/logo.svg" alt="HearthOS Logo" />
         </div>
         <div className="nav-items">
           <button className={`nav-btn ${activeView === 'day' ? 'active' : ''}`} onClick={() => setActiveView('day')}>Day</button>
