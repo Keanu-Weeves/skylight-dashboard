@@ -18,6 +18,7 @@ Swipe between three screens:
 
 - **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
 - **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
+- **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
 - **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
 
 ## Built with
@@ -61,7 +62,24 @@ You need Node 22.12 or newer, a Supabase project and a Google Cloud project.
    npm run dev
    ```
 
+With `npm run dev`, calendar access lasts one hour because the server function isn't running.
+
 The first time you sign in, HearthOS asks for your family name, location and members.
+
+### Deploy it
+
+The server function is written for Vercel. Add these settings there, then deploy:
+
+| Setting                                          | Value                                    |
+| ------------------------------------------------ | ---------------------------------------- |
+| `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | The same values as in `.env.local`       |
+| `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`    | The same Google client you gave Supabase |
+
+Never add `VITE_` to the Google names. Vite puts anything with that prefix in the browser code, which would expose the secret.
+
+While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
+
+Run the server function's tests with `npm test`.
 
 ### Tables
 
@@ -84,7 +102,6 @@ There's no migration file yet. These are the columns the app uses:
 HearthOS works, and I'm still finishing it. Known gaps:
 
 - The food recall screen and the grocery QR code are mock-ups.
-- Google's calendar access expires after about an hour, and the app doesn't renew it yet. Sign out from Settings and sign in again to bring events back.
 - Saving settings gives family members new IDs, so tasks can lose the person they were assigned to.
 - Finished daily, weekly and monthly tasks don't reset by themselves.
 - Each hub belongs to one account, so a family shares a single sign-in.

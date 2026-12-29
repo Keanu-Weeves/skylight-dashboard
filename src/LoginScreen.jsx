@@ -1,20 +1,11 @@
 import React from 'react';
-import { supabase } from './supabaseClient';
+import { signInWithGoogle } from './services/googleAuth';
 import './LoginScreen.css';
 
 export default function LoginScreen() {
 
     const handleGoogleLogin = async () => {
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: 'google',
-            options: {
-                scopes: 'https://www.googleapis.com/auth/calendar',
-                queryParams: {
-                    access_type: 'offline',
-                    prompt: 'consent',
-                },
-            },
-        });
+        const { error } = await signInWithGoogle();
 
         if (error) console.error("Error logging in:", error.message);
     };

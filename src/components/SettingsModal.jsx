@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
+import { signOut } from '../services/googleAuth';
 import './SettingsModal.css';
 
 export default function SettingsModal({ session, isOnboarding, onClose, onComplete }) {
@@ -162,7 +163,7 @@ export default function SettingsModal({ session, isOnboarding, onClose, onComple
                 {/* Only show the sign out button if user inside app */}
                 {!isOnboarding && (
                     <button 
-                        onClick={() => supabase.auth.signOut()} 
+                        onClick={signOut}
                         style={{
                             width: '100%',
                             padding: '12px',

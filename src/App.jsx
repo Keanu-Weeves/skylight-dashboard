@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import { fetchUpcomingCalendarEvents } from './services/calendarService';
+import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
 import { fetchLocalWeather } from './services/weatherService';
 import { motion, AnimatePresence } from 'framer-motion';
 import LoginScreen from './LoginScreen';
@@ -21,6 +22,7 @@ export default function App() {
   const [hubMembers, setHubMembers] = useState([]);
   const [showSettings, setShowSettings] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const { googleToken, needsReconnect } = useGoogleToken(session);
 
   // --- DASHBOARD NAVIGATION STATE ---
   const [currentIndex, setCurrentIndex] = useState(1);
@@ -71,16 +73,25 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Load events when session and hubMembers are ready
+  // Load upcoming events, and check for changes every 5 minutes
   useEffect(() => {
+    if (!googleToken) return;
+    let active = true;
     async function loadEvents() {
-      if (session?.provider_token) {
-        const events = await fetchUpcomingCalendarEvents(session.provider_token, hubMembers);
-        setUpcomingEvents(events);
+      try {
+        const events = await fetchUpcomingCalendarEvents(googleToken, hubMembers);
+        if (active) setUpcomingEvents(events);
+      } catch (error) {
+        console.error("Failed to fetch calendar events:", error); // The last events stay on screen
       }
     }
     loadEvents();
-  }, [session, hubMembers]);
+    const eventsInterval = setInterval(loadEvents, 5 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(eventsInterval);
+    };
+  }, [googleToken, hubMembers]);
 
   // --- FETCH LIVE WEATHER ---
   useEffect(() => {
@@ -142,7 +153,7 @@ export default function App() {
         onBackSwipe={() => { setDirection(-1); setCurrentIndex(1); }}
         hubData={hubData}
         hubMembers={hubMembers}
-        session={session}
+        googleToken={googleToken}
       />
     );
   };
@@ -179,6 +190,12 @@ export default function App() {
   return (
     <div className="app-container">
       
+      {needsReconnect && (
+        <button className="reconnect-btn" onClick={signInWithGoogle}>
+          Calendar disconnected. Tap to reconnect Google.
+        </button>
+      )}
+
       {/* Settings Gear in the Bottom Right */}
       <button
         onClick={() => setShowSettings(true)}

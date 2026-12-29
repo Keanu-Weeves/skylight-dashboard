@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { fetchGridEvents, createGoogleEvent } from '../services/calendarService';
 import './GridView.css';
 
-export default function GridView({ currentTime, weatherData, onBackSwipe, hubData, hubMembers, session }) {
+export default function GridView({ currentTime, weatherData, onBackSwipe, hubData, hubMembers, googleToken }) {
   // --- STATE ---
   const [activeView, setActiveView] = useState('week'); 
   const [viewDate, setViewDate] = useState(new Date()); 
   const [calendarEvents, setCalendarEvents] = useState([]);
+  const [savedCount, setSavedCount] = useState(0); // going up reloads the events
   
   // Modal States
   const [isAddEventOpen, setIsAddEventOpen] = useState(false);
@@ -23,20 +24,33 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
 
   // --- FETCH GOOGLE EVENTS ---
   useEffect(() => {
+    if (!googleToken) return;
+    let active = true;
     const loadEvents = async () => {
-      if (!session?.provider_token) return;
       const timeMin = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
       const timeMax = new Date(viewDate.getFullYear(), viewDate.getMonth() + 2, 0);
-      const events = await fetchGridEvents(session.provider_token, timeMin, timeMax, hubMembers);
-      setCalendarEvents(events);
+      try {
+        const events = await fetchGridEvents(googleToken, timeMin, timeMax, hubMembers);
+        if (active) setCalendarEvents(events);
+      } catch (error) {
+        console.error("Failed to fetch grid events:", error); // The last events stay on screen
+      }
     };
     loadEvents();
-  }, [viewDate, session, hubMembers]);
+    const eventsInterval = setInterval(loadEvents, 5 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(eventsInterval);
+    };
+  }, [viewDate, googleToken, hubMembers, savedCount]);
 
   // --- EVENT HANDLERS ---
   const handleAddEvent = async (e) => {
     e.preventDefault();
-    if (!session?.provider_token) return;
+    if (!googleToken) {
+      alert("Google Calendar isn't connected right now, so this event can't be saved.");
+      return;
+    }
     const startStr = `${newEvent.date}T${newEvent.start}:00`;
     const endStr = `${newEvent.date}T${newEvent.end}:00`;
     const assignedUser = hubMembers.find(u => u.id === newEvent.userId);
@@ -45,7 +59,7 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
     const eventDetails = { title: finalTitle, start: new Date(startStr), end: new Date(endStr) };
 
     try {
-      await createGoogleEvent(session.provider_token, eventDetails);
+      await createGoogleEvent(googleToken, eventDetails);
       setCalendarEvents(prev => [...prev, {
         id: Date.now().toString(),
         title: finalTitle,
@@ -54,6 +68,8 @@ export default function GridView({ currentTime, weatherData, onBackSwipe, hubDat
         userColor: assignedUser?.color || '#a0aab2',
         isGoogle: true
       }]);
+      // Load again, dropping any refresh that began before this event was saved
+      setSavedCount(count => count + 1);
       setIsAddEventOpen(false);
       setNewEvent({ title: '', date: '', start: '09:00', end: '10:00', userId: defaultUserId }); 
     } catch (error) {
