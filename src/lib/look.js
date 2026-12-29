@@ -54,12 +54,21 @@ export const PERSON_COLORS = [
 ];
 
 // `tone` says whether the scene needs light or dark text over it. Videos and their stills are in public/videos.
+// `large` means there is also a 1440p version for sharper screens.
 export const SCENES = {
   hearth: { name: 'Fireplace', video: 'hearth', tone: 'dark' },
-  afternoon: { name: 'Lake house', video: 'afternoon', tone: 'dark' },
-  evening: { name: 'Rainy night', video: 'evening', tone: 'dark' },
-  morning: { name: 'Forest', video: 'morning', tone: 'dark' },
+  afternoon: { name: 'Lake house', video: 'afternoon', large: true, tone: 'dark' },
+  evening: { name: 'Rainy night', video: 'evening', large: true, tone: 'dark' },
+  morning: { name: 'Sunlit pines', video: 'morning', tone: 'dark' },
   night: { name: 'Night sky', video: 'night', tone: 'dark' },
+  lakecabin: { name: 'Rainy lake cabin', video: 'lakecabin', tone: 'dark' },
+  lakesunset: { name: 'Lakeside sunset', video: 'lakesunset', tone: 'dark' },
+  wintercabin: { name: 'Winter cabin', video: 'wintercabin', tone: 'dark' },
+  lodge: { name: 'Snowy night lodge', video: 'lodge', tone: 'dark' },
+  candles: { name: 'Candlelight', video: 'candles', tone: 'dark' },
+  milkyway: { name: 'Milky Way', video: 'milkyway', tone: 'dark' },
+  cabinlights: { name: 'Northern lights', video: 'cabinlights', tone: 'dark' },
+  cityrain: { name: 'City rain', video: 'cityrain', tone: 'dark' },
   wildflowers: { name: 'Wildflowers', video: 'wildflowers', tone: 'dark' },
   meadow: { name: 'Green meadow', video: 'meadow', tone: 'dark' },
   window: { name: 'Open window', video: 'window', tone: 'light' },
@@ -75,8 +84,9 @@ export const SCENES = {
 };
 
 export const SCENE_GROUPS = [
-  { name: 'Cozy fires', scenes: ['hearth', 'afternoon', 'evening'] },
-  { name: 'Nature', scenes: ['morning', 'meadow', 'wildflowers', 'night'] },
+  { name: 'Cozy fires', scenes: ['hearth', 'evening', 'lakecabin', 'afternoon', 'lakesunset', 'wintercabin', 'lodge', 'candles'] },
+  { name: 'After dark', scenes: ['night', 'milkyway', 'cabinlights', 'cityrain'] },
+  { name: 'Nature', scenes: ['morning', 'meadow', 'wildflowers'] },
   { name: 'Bright and airy', scenes: ['window', 'snowfall', 'clouds', 'beach', 'daybreak', 'seaglass'] },
   { name: 'Soft and dark', scenes: ['aurora', 'dusk'] },
   { name: 'Simple', scenes: ['day', 'none'] },
@@ -121,6 +131,10 @@ export function sceneAt(id, now) {
   const hour = now.getHours();
   return SCENES[hour < 5 || hour >= 21 ? 'night' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'];
 }
+
+/** The video to load. Tablets often can't decode more than 1080p, so the large one is only for screens that show the difference. */
+export const videoFile = ({ video, large }, width, height) =>
+  `/videos/${video}${large && Math.min(width, height) > 1200 ? '-large' : ''}.mp4`;
 
 /** Every color a theme needs, as CSS variables. */
 export function lookVariables(themeId, dark) {

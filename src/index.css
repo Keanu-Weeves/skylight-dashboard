@@ -8,8 +8,8 @@
   --on-scene-dark: #ffffff;
   --on-scene-light: #1f1a16;
   --scene-shade:
-    radial-gradient(ellipse 34rem 24rem at 100% 0, rgba(0, 0, 0, 0.72), transparent),
-    radial-gradient(ellipse 44rem 22rem at 100% 100%, rgba(0, 0, 0, 0.6), transparent),
+    radial-gradient(ellipse 44rem 32rem at 100% 0, rgba(0, 0, 0, 0.78), transparent),
+    radial-gradient(ellipse 50rem 30rem at 100% 100%, rgba(0, 0, 0, 0.72), transparent),
     linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.12) 46%, rgba(0, 0, 0, 0.78));
   --scene-light: #f4efe8;
   --scene-shade-light:
