@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
-import { DEFAULT_LOOK, PERSON_COLORS, SCENES, SCENE_GROUPS, THEMES, isDark, lookVariables, readLook, sceneAt, unusedTone, withTones } from '../src/lib/look.js'
+import { DEFAULT_LOOK, PERSON_COLORS, SCENES, SCENE_GROUPS, THEMES, isDark, lookVariables, readLook, sceneAt, unusedTone, videoFile, withTones } from '../src/lib/look.js'
 
 const channel = (value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
 const luminance = (hex) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255))
@@ -42,18 +42,30 @@ test('text is readable on every soft scene', () => {
 test('every scene is in one group and its files exist', () => {
   const grouped = SCENE_GROUPS.flatMap((group) => group.scenes)
   assert.deepEqual([...grouped].sort(), [...Object.keys(SCENES)].sort())
-  for (const { video } of Object.values(SCENES).filter((scene) => scene.video)) {
-    for (const type of ['mp4', 'webp']) assert.ok(existsSync(`public/videos/${video}.${type}`), `${video}.${type}`)
+  for (const { video, large } of Object.values(SCENES).filter((scene) => scene.video)) {
+    for (const file of [`${video}.mp4`, `${video}.webp`, ...(large ? [`${video}-large.mp4`] : [])]) assert.ok(existsSync(`public/videos/${file}`), file)
   }
 })
 
 test('scene videos are small enough to load quickly and push to GitHub', () => {
   const files = readdirSync('public/videos')
-  const used = new Set(Object.values(SCENES).map((scene) => scene.video))
+  const used = new Set(Object.values(SCENES).flatMap(({ video, large }) => (large ? [video, `${video}-large`] : [video])))
   for (const file of files) {
     assert.ok(used.has(file.replace(/\.\w+$/, '')), `${file} has no scene`)
     assert.ok(statSync(`public/videos/${file}`).size < (file.endsWith('.webp') ? 200_000 : 5_000_000), `${file} is too big`)
   }
+})
+
+test('only screens sharper than 1080p get the large video', () => {
+  const large = { video: 'evening', large: true }
+  // Width and height in real pixels: a 1080p tablet, one turned upright, a tall phone, and unknown sizes
+  for (const size of [[1920, 1200], [1200, 1920], [1080, 2400], [0, 0], [NaN, NaN]]) {
+    assert.equal(videoFile(large, ...size), '/videos/evening.mp4', String(size))
+  }
+  for (const size of [[2560, 1440], [3840, 2160], [2160, 3840]]) {
+    assert.equal(videoFile(large, ...size), '/videos/evening-large.mp4', String(size))
+  }
+  assert.equal(videoFile({ video: 'hearth' }, 3840, 2160), '/videos/hearth.mp4')
 })
 
 test('every video scene says which text color it needs', () => {
