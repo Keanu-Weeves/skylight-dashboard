@@ -2,7 +2,6 @@
 
 const DAY_MINUTES = 24 * 60;
 const SHORTEST = 30; // minutes tall, so that a short event can still be read
-const DEFAULT_COLOR = '#a0aab2';
 
 export const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 export const startOfDay = (date) => addDays(date, 0);
@@ -74,7 +73,7 @@ export function toEvent(item, members) {
     start,
     end: end >= start ? end : start,
     allDay: !item.start.dateTime,
-    userColor: member?.color || DEFAULT_COLOR,
+    tone: member?.tone ?? null, // whose color it takes, or null for the whole family
   };
 }
 

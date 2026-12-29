@@ -1,150 +1,54 @@
-/* LIGHT THEME VARIABLES */
-:root {
-  --bg-main: #f8f9fa;
-  --bg-sidebar: #ffffff;
-  --text-dark: #333333;
-  --border-color: #e0e0e0;
+.app-container { display: flex; width: 100%; height: 100%; }
+
+.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.screens { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+/* Swiping sideways changes screens. Lists inside still scroll up and down by touch. */
+.screen-wrapper { position: absolute; inset: 0; touch-action: none; }
+.scene-content, .lists-screen, .time-grid, .all-day-events { touch-action: pan-y; }
+
+/* --- MENU --- */
+.menu { flex: none; width: 6rem; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1.6rem 0 1.2rem; overflow-y: auto; scrollbar-width: none; }
+.menu img { width: 3rem; height: 3rem; border-radius: 0.8rem; margin-bottom: 1.2rem; flex: none; }
+
+.menu-item {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  gap: 0.3rem;
+  width: 4.8rem;
+  padding: 0.7rem 0;
+  border-radius: 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  transition: color 0.2s, background 0.2s;
 }
 
-/* APP SHELL */
-.app-container {
-  display: flex;
-  width: 100vw;
-  height: 100vh;
-  background-color: var(--bg-main);
-  color: var(--text-dark);
-}
+.menu-item:hover { color: var(--ink); }
+.menu-item[aria-current] { color: var(--ink); background: var(--raised); }
+.menu-item:focus-visible { outline-offset: -2px; }
+.menu-end { margin-top: auto; }
 
-/* SIDEBAR NAVIGATION */
-.sidebar {
-  width: 100px;
-  background-color: var(--bg-sidebar);
-  border-right: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 1rem 0;
-}
-
-.nav-items {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-top: 2rem;
-}
-
-/* MAIN AREA CONTAINER */
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 1.5rem;
-  overflow: hidden;
-}
-
-/* HEADERS */
-.top-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 60px;
-}
-
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 1.5rem;
-}
-
-.progress-trackers {
-  display: flex;
-  gap: 2rem;
-  height: 50px;
-  align-items: center;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 1rem;
-}
-
-/* CALENDAR VIEW GRID */
-.calendar-view {
-  flex: 1;
-  display: flex;
-  position: relative;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-}
-
-/* FLOATING ACTION BUTTON */
-.fab-add {
-  position: absolute;
-  bottom: 2rem;
-  right: 2rem;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  background-color: #4a82a6;
-  color: white;
-  font-size: 2rem;
-  border: none;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
-}
-
-.app-container {
-  width: 100vw;
-  height: 100vh;
-  position: relative;
-  overflow: hidden; /* Prevents horizontal scrollbars during swipe */
-  background-color: #000; 
-}
-
-.screen-wrapper {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  /* This ensures the touch gesture grabs the whole screen area */
-  touch-action: none; 
-}
+/* --- MESSAGES --- */
 .reconnect-btn {
-  position: absolute;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9998;
-  padding: 14px 24px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.8);
-  color: #fff;
-  font-size: 1rem;
-  cursor: pointer;
+  flex: none;
+  align-self: center;
+  margin: 1rem 1rem 0;
+  min-height: 3rem;
+  padding: 0.4rem 1.5rem;
+  border-radius: 2rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
 }
 
-.connection-problem {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 2rem;
-  text-align: center;
-  background: #000;
-  color: #fff;
-}
+.full-message { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }
+.full-message p { color: var(--muted); }
 
-.connection-problem h1 { font-weight: 300; }
-.connection-problem p { color: rgba(255, 255, 255, 0.7); }
-
-.connection-problem button {
-  margin-top: 1rem;
-  padding: 14px 32px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 999px;
-  background: none;
-  color: #fff;
-  font-size: 1rem;
-  cursor: pointer;
+@media (max-width: 860px) {
+  .app-container { flex-direction: column-reverse; }
+  .menu { width: 100%; flex-direction: row; justify-content: space-around; gap: 0; padding: 0.4rem 0.3rem; border-top: 1px solid var(--line); background: var(--surface); }
+  .menu img { display: none; }
+  .menu-item { flex: 1; width: auto; padding: 0.45rem 0; font-size: 0.75rem; }
+  .menu-end { margin: 0; }
 }

@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from 'react';
 import { bannerLayout, dateKey, formatTime, timedLayout } from '../lib/calendarDays';
+import { toneStyle } from '../lib/look';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const TOP_SPACE = 30; // matches the space above 12 AM in GridView.css
+const TOP_SPACE = 30; // minutes, matching the space above 12 AM in GridView.css
+const rem = (minutes) => `${minutes / 16}rem`;
 const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
 
-/** One or more days side by side, with an all-day row above the hours. One minute is one pixel tall. */
+/** One or more days side by side, with an all-day row above the hours. One minute is a sixteenth of a rem tall, so the hours grow with the text. */
 export default function TimeGrid({ days, events, now, onSelect }) {
   const scrollRef = useRef(null);
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -17,7 +19,8 @@ export default function TimeGrid({ days, events, now, onSelect }) {
   const openAt = useRef(nowMinutes);
   useLayoutEffect(() => {
     const box = scrollRef.current;
-    box.scrollTop = openAt.current + TOP_SPACE - box.clientHeight / 3;
+    const minute = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+    box.scrollTop = (openAt.current + TOP_SPACE) * minute - box.clientHeight / 3;
   }, []);
 
   return (
@@ -44,7 +47,7 @@ export default function TimeGrid({ days, events, now, onSelect }) {
                 <button
                   key={event.id}
                   className="all-day-event"
-                  style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 1, backgroundColor: `${event.userColor}33`, borderLeftColor: event.userColor }}
+                  style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 1, ...toneStyle(event.tone) }}
                   onClick={() => onSelect(event)}
                 >
                   {continuesBefore && '‹ '}{event.title}{continuesAfter && ' ›'}
@@ -69,19 +72,18 @@ export default function TimeGrid({ days, events, now, onSelect }) {
                     key={event.id}
                     className="time-blocked-event"
                     style={{
-                      top, height,
+                      top: rem(top), height: rem(height),
                       left: `calc(${(column / count) * 100}% + 2px)`,
                       width: `calc(${100 / count}% - 4px)`,
-                      '--event-color': event.userColor,
-                      '--event-tint': `${event.userColor}33`,
+                      ...toneStyle(event.tone),
                     }}
                     onClick={() => onSelect(event)}
                   >
-                    <span className="event-title">{event.title}</span>
-                    {height >= 45 && <span className="event-start">{formatTime(event.start)}</span>}
+                    <span className={`event-title ${height < (count === 1 ? 60 : 75) ? 'one-line' : ''}`}>{event.title}</span>
+                    {height >= (count === 1 ? 45 : 75) && <span className="event-start">{formatTime(event.start)}</span>}
                   </button>
                 ))}
-                {dateKey(day) === today && <div className="now-line" style={{ top: nowMinutes }}></div>}
+                {dateKey(day) === today && <div className="now-line" style={{ top: rem(nowMinutes) }}></div>}
               </div>
             </div>
           ))}

@@ -8,14 +8,17 @@ I designed and built it for my own family as a homemade take on the Skylight Cal
 
 ## What it does
 
-Swipe between three screens:
+Swipe between four screens, or use the menu:
 
-| Screen       | What's on it                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| **Tasks**    | One-off, daily, weekly and monthly tasks, a weekly menu, and a grocery list grouped by category |
-| **Home**     | The time, weather and next few events, over a video that changes with the time of day           |
-| **Calendar** | Day, week and month views, new events, and a 7-day forecast                                     |
+| Screen       | What's on it                                                                           |
+| ------------ | -------------------------------------------------------------------------------------- |
+| **Home**     | The time, weather and next few events, over a scene you choose                         |
+| **Calendar** | Day, week and month views, new events, and a 7-day forecast                            |
+| **Tasks**    | One-off, daily, weekly and monthly tasks, for everyone or one person                   |
+| **Kitchen**  | A weekly menu, and a grocery list grouped by category                                  |
 
+- **Every screen has its own look.** Pick from six themes, each in light and dark, or let Auto go dark at sunset. The choice is saved on that device, so the kitchen display can be light while a tablet is dark.
+- **Scenes set the mood.** Choose a fireplace, a forest, a night sky or soft moving color, or let the scene follow the time of day.
 - **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
 - **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
@@ -78,7 +81,7 @@ Never add `VITE_` to the Google names. Vite puts anything with that prefix in th
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server function, the database script, when tasks reset and where calendar events are placed.
+Run the tests with `npm test`. They cover the server function, the database script, when tasks reset, where calendar events are placed, and whether text is readable in every theme.
 
 ### Tables
 

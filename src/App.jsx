@@ -1,20 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import { fetchUpcomingCalendarEvents } from './services/calendarService';
 import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
 import { fetchHub } from './services/hubService';
 import { fetchLocalWeather } from './services/weatherService';
+import { isDark } from './lib/look';
+import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStorage';
 import { motion, AnimatePresence } from 'framer-motion';
 import LoginScreen from './LoginScreen';
 import ConnectionProblem from './components/ConnectionProblem';
 import SettingsModal from './components/SettingsModal';
 import GlanceView from './components/GlanceView';
 import GridView from './components/GridView';
+import LookPanel from './components/LookPanel';
+import Menu from './components/Menu';
 import TaskView from './components/TaskView';
 import './App.css';
 
-const screens = ['tasks', 'glance', 'grid'];
+const screens = ['home', 'calendar', 'tasks', 'kitchen'];
 const NO_MEMBERS = [];
 const RETRY_MS = 30 * 1000;
 
@@ -37,12 +41,22 @@ export default function App() {
   const connectionFailure = session ? (hubStatus === 'unreachable' ? hubState : null) : authFailure;
 
   // --- DASHBOARD NAVIGATION STATE ---
-  const [currentIndex, setCurrentIndex] = useState(1);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
 
   // --- GLOBAL SHARED STATE ---
   const [currentTime, setCurrentTime] = useState(new Date());
   const [weatherData, setWeatherData] = useState(null);
+
+  // --- LOOK (kept on this screen only) ---
+  const [look, setLook] = useState(loadLook);
+  const [showLook, setShowLook] = useState(false);
+  const [sun, setSun] = useState(loadSun); // the last known sunrise and sunset, kept if the weather can't be loaded
+  const dark = isDark(look, currentTime, sun, sun?.timeZone);
+  useLayoutEffect(() => applyLook(look.theme, dark), [look.theme, dark]);
+
+  useEffect(() => saveLook(look), [look]);
+  const changeLook = (change) => setLook((was) => ({ ...was, ...change }));
 
   // Listen for sign-ins / sign-outs
   useEffect(() => {
@@ -120,6 +134,10 @@ export default function App() {
       if (hubData?.weather_location) {
         const liveWeather = await fetchLocalWeather(hubData.weather_location);
         setWeatherData(liveWeather);
+        if (liveWeather.sun) {
+          setSun(liveWeather.sun);
+          saveSun(liveWeather.sun);
+        }
       }
     }
     loadWeather();
@@ -148,34 +166,18 @@ export default function App() {
     }
   };
 
-  const handleManualNavigate = (targetIndex) => {
+  const handleNavigate = (screen) => {
+    const targetIndex = screens.indexOf(screen);
     if (targetIndex === currentIndex) return;
     setDirection(targetIndex > currentIndex ? 1 : -1);
     setCurrentIndex(targetIndex);
   };
 
+  const screen = screens[currentIndex];
   const renderScreen = () => {
-    if (screens[currentIndex] === 'tasks') return <TaskView hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={weatherData?.timeZone} />;
-    if (screens[currentIndex] === 'glance') return (
-      <GlanceView
-        currentTime={currentTime}
-        weatherData={weatherData}
-        activeLocation={hubData ? hubData.weather_location : 'Dawsonville, GA'}
-        hubData={hubData}
-        upcomingEvents={upcomingEvents}
-        goToScreen={handleManualNavigate}
-      />
-    );
-    if (screens[currentIndex] === 'grid') return (
-      <GridView
-        currentTime={currentTime}
-        weatherData={weatherData}
-        onBackSwipe={() => { setDirection(-1); setCurrentIndex(1); }}
-        hubData={hubData}
-        hubMembers={hubMembers}
-        googleToken={googleToken}
-      />
-    );
+    if (screen === 'home') return <GlanceView currentTime={currentTime} weatherData={weatherData} hubData={hubData} upcomingEvents={upcomingEvents} scene={look.scene} />;
+    if (screen === 'calendar') return <GridView currentTime={currentTime} weatherData={weatherData} hubData={hubData} hubMembers={hubMembers} googleToken={googleToken} />;
+    return <TaskView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={weatherData?.timeZone} />;
   };
 
   // --- APP ROUTER ---
@@ -184,11 +186,7 @@ export default function App() {
   if (connectionFailure) return <ConnectionProblem onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (loadingAuth || (session && !hubStatus)) {
-    return (
-      <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#000', color: '#fff' }}>
-        Igniting HearthOS...
-      </div>
-    );
+    return <div className="full-message">Igniting HearthOS…</div>;
   }
 
   // Not logged in -> Show the brand Lock Screen
@@ -211,37 +209,14 @@ export default function App() {
   // Logged in & Hub Setup, Render the swipeable hub
   return (
     <div className="app-container">
-      
-      {needsReconnect && (
-        <button className="reconnect-btn" onClick={signInWithGoogle}>
-          Calendar disconnected. Tap to reconnect Google.
-        </button>
-      )}
-
-      {/* Settings Gear in the Bottom Right */}
-      <button
-        onClick={() => setShowSettings(true)}
-        style={{
-          position: 'absolute',
-          bottom: '20px',
-          right: '20px',
-          zIndex: 9999,
-          width: '50px',
-          height: '50px',
-          background: 'rgba(126, 126, 126, 0.1)',
-          backdropFilter: 'blur(10px)',
-          color: '#fff',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          borderRadius: '50%',
-          cursor: 'pointer',
-          fontSize: '1.5rem',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center'
-        }}
-      >
-        ⚙️
-      </button>
+      <Menu
+        screen={screen}
+        onNavigate={handleNavigate}
+        lookOpen={showLook}
+        onLook={() => setShowLook((open) => !open)}
+        onSettings={() => setShowSettings(true)}
+      />
+      {showLook && <LookPanel look={look} onChange={changeLook} onClose={() => setShowLook(false)} />}
 
       {/* Render Settings Modal conditionally as an overlay */}
       {showSettings && (
@@ -257,24 +232,34 @@ export default function App() {
         />
       )}
 
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.div
-          key={currentIndex}
-          custom={direction}
-          variants={slideVariants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          drag="x"
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={1}
-          onDragEnd={handleDragEnd}
-          className="screen-wrapper"
-        >
-          {renderScreen()}
-        </motion.div>
-      </AnimatePresence>
+      <main className="stage">
+        {needsReconnect && (
+          <button className="reconnect-btn" onClick={signInWithGoogle}>
+            Calendar disconnected. Tap to reconnect Google.
+          </button>
+        )}
+        <div className="screens">
+          <AnimatePresence initial={false} custom={direction}>
+            <motion.div
+              // Tasks and Kitchen share one view, so its live updates are only subscribed to once
+              key={screen === 'kitchen' ? 'tasks' : screen}
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              drag="x"
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={1}
+              onDragEnd={handleDragEnd}
+              className="screen-wrapper"
+            >
+              {renderScreen()}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
     </div>
   );
 }

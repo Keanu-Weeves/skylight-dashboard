@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchGridEvents, createGoogleEvent } from '../services/calendarService';
 import { addDays, addMonths, dateKey, describeWhen, startOfDay, toEvent, weekDays, weekLabel } from '../lib/calendarDays';
+import { toneStyle } from '../lib/look';
+import Dialog from './Dialog';
+import Face from './Face';
+import Icon from './Icon';
 import MonthGrid from './MonthGrid';
 import TimeGrid from './TimeGrid';
 import './GridView.css';
 
-export default function GridView({ currentTime = new Date(), weatherData, onBackSwipe, hubData, hubMembers, googleToken }) {
+export default function GridView({ currentTime = new Date(), weatherData, hubData, hubMembers, googleToken }) {
   // --- STATE ---
   const [activeView, setActiveView] = useState('week'); 
   const [viewDate, setViewDate] = useState(new Date()); 
@@ -24,9 +28,6 @@ export default function GridView({ currentTime = new Date(), weatherData, onBack
   
   const defaultUserId = hubMembers?.length > 0 ? hubMembers[0].id : null;
   const [newEvent, setNewEvent] = useState({ title: '', date: '', start: '09:00', end: '10:00', userId: defaultUserId });
-
-  const formattedTime = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const familyInitial = hubData?.family_name ? hubData.family_name.charAt(0).toUpperCase() : 'H';
 
   // --- FETCH GOOGLE EVENTS ---
   useEffect(() => {
@@ -113,211 +114,124 @@ export default function GridView({ currentTime = new Date(), weatherData, onBack
       ? weekLabel(viewDate)
       : viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
+  const chosenDay = weatherData?.forecast?.[selectedForecastDay];
+
   return (
-    <div className="grid-view-container">
-      <nav className="sidebar">
-        <div className="sidebar-logo">
-          <svg viewBox="0 0 100 100" width="55" height="55" xmlns="http://www.w3.org/2000/svg">
-            <text x="50" y="55" className="calligraphy-e" textAnchor="middle" dominantBaseline="middle">{familyInitial}</text>
-          </svg>
-          <img className="brand-logo" src="/logo.svg" alt="HearthOS Logo" />
+    <div className="calendar-screen">
+      <header className="calendar-header">
+        <div className="period">
+          <h1>{headerDisplay}</h1>
+          <button className="round" onClick={() => move(-1)} aria-label="Earlier"><Icon name="left" /></button>
+          <button className="round" onClick={() => move(1)} aria-label="Later"><Icon name="right" /></button>
+          <button className="quiet" onClick={handleToday}>Today</button>
         </div>
-        <div className="nav-items">
-          <button className={`nav-btn ${activeView === 'day' ? 'active' : ''}`} onClick={() => setActiveView('day')}>Day</button>
-          <button className={`nav-btn ${activeView === 'week' ? 'active' : ''}`} onClick={() => setActiveView('week')}>Week</button>
-          <button className={`nav-btn ${activeView === 'month' ? 'active' : ''}`} onClick={() => setActiveView('month')}>Month</button>
+        <button className="quiet calendar-weather" aria-label="Show the 7-day forecast" onClick={() => { setIsWeatherModalOpen(true); setSelectedForecastDay(0); }}>
+          <Icon name={weatherData?.condition || 'cloud'} />{weatherData?.temp || '--°'}
+        </button>
+        <div className="calendar-people" aria-label="Whose color is whose">
+          {hubMembers.map((member) => <span key={member.id} title={member.name}><Face person={member} /></span>)}
         </div>
-        <button className="nav-btn back-btn" onClick={onBackSwipe}>← Back</button>
-      </nav>
-
-      <div className="main-area">
-        <header className="top-header">
-
-          <div className="header-left">
-            <h1>HearthOS</h1>
-            <span className="time">{formattedTime}</span>
-            {/*Clickable Weather Module */}
-            <span 
-              className="weather clickable-weather" 
-              onClick={() => { setIsWeatherModalOpen(true); setSelectedForecastDay(0); }}
-              style={{ cursor: 'pointer', padding: '5px 12px', background: 'rgba(255,255,255,0.1)', borderRadius: '12px', transition: 'background 0.2s', marginLeft: '15px' }}
-              title="View 7-Day Forecast"
-            >
-              {weatherData?.condition || '☀️'} {weatherData?.temp || '--°'}
-            </span>
-          </div>
-          <div className="header-right">
-            <div className="user-avatars">
-              {hubMembers.map((user) => (
-                <button key={user.id} className="avatar-btn" style={{ backgroundColor: user.color }} title={user.name}>{user.avatar}</button>
-              ))}
-            </div>
-          </div>
-        </header>
-
-        <div className="calendar-controls">
-          <button className="control-btn" onClick={() => move(-1)} aria-label="Earlier">&lt;</button>
-          <h2 className="current-month-display">{headerDisplay}</h2>
-          <button className="control-btn" onClick={() => move(1)} aria-label="Later">&gt;</button>
-          <button className="control-btn btn-today" onClick={handleToday}>Today</button>
+        <div className="segment" role="group" aria-label="View">
+          {['day', 'week', 'month'].map((view) => (
+            <button key={view} aria-pressed={activeView === view} onClick={() => setActiveView(view)}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>
+          ))}
         </div>
+      </header>
 
-        <main className="calendar-view">
-          {activeView === 'month' ? (
-            <MonthGrid date={viewDate} events={calendarEvents} now={currentTime} onSelect={setEventToEdit} onOpenDay={openDay} />
-          ) : (
-            <TimeGrid
-              key={`${activeView}-${todayCount}`}
-              days={activeView === 'week' ? weekDays(viewDate) : [viewDate]}
-              events={calendarEvents}
-              now={currentTime}
-              onSelect={setEventToEdit}
-            />
-          )}
-          <button className="fab-add" onClick={openAddEvent} aria-label="Add an event">+</button>
-        </main>
+      <div className="calendar-board">
+        {activeView === 'month' ? (
+          <MonthGrid date={viewDate} events={calendarEvents} now={currentTime} onSelect={setEventToEdit} onOpenDay={openDay} />
+        ) : (
+          <TimeGrid
+            key={`${activeView}-${todayCount}`}
+            days={activeView === 'week' ? weekDays(viewDate) : [viewDate]}
+            events={calendarEvents}
+            now={currentTime}
+            onSelect={setEventToEdit}
+          />
+        )}
+        <button className="add-event" onClick={openAddEvent} aria-label="Add an event"><Icon name="plus" /></button>
       </div>
 
-      {/* --- MODALS --- */}
-      {/* WEATHER GUI MODAL */}
       {isWeatherModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsWeatherModalOpen(false)}>
-          <div 
-            className="modal-content weather-modal glass-card" 
-            onClick={(e) => e.stopPropagation()} 
-            style={{ 
-              width: '95%', 
-              maxWidth: '850px', /* width increase for breathing room */
-              padding: '40px', 
-              textAlign: 'center',
-              background: 'rgba(15, 23, 42, 0.85)', /*dark glass background */
-              backdropFilter: 'blur(20px)',
-              color: '#fff',
-              borderRadius: '24px',
-              border: '1px solid rgba(255,255,255,0.15)',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
-            }}
-          >
-            <h3 style={{ margin: '0 0 30px 0', fontSize: '1.8rem', fontWeight: 400, letterSpacing: '2px', opacity: 0.9 }}>
-              {hubData?.weather_location?.toUpperCase() || 'YOUR LOCATION'}
-            </h3>
-
-            <div className="current-weather-large" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '30px', marginBottom: '40px' }}>
-              <span style={{ fontSize: '5.5rem', filter: 'drop-shadow(0px 4px 12px rgba(0,0,0,0.3))' }}>{weatherData?.condition}</span>
-              <div style={{ textAlign: 'left' }}>
-                <h2 style={{ fontSize: '4.5rem', margin: '0', fontWeight: 'bold', lineHeight: '1' }}>{weatherData?.temp}</h2>
-                <p style={{ margin: '8px 0 0 0', opacity: 0.7, fontSize: '1.2rem' }}>Feels like {weatherData?.feelsLike}</p>
-              </div>
-            </div>
-
-            {/* 7-DAY SELECTOR TABS */}
-            <div className="forecast-grid hide-scrollbar" style={{ display: 'flex', gap: '15px', overflowX: 'auto', paddingBottom: '15px', marginBottom: '20px' }}>
-              {weatherData?.forecast?.map((day, idx) => {
-                const isSelected = selectedForecastDay === idx;
-                return (
-                  <div 
-                    key={idx} 
-                    onClick={() => setSelectedForecastDay(idx)}
-                    className="forecast-day-card" 
-                    style={{ 
-                      flex: '1', 
-                      minWidth: '100px', 
-                      padding: '20px 10px', 
-                      background: isSelected ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.2)', 
-                      borderRadius: '16px', 
-                      border: isSelected ? '1px solid rgba(255,255,255,0.4)' : '1px solid rgba(255,255,255,0.05)',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      boxShadow: isSelected ? '0 8px 16px rgba(0,0,0,0.2)' : 'none'
-                    }}
-                  >
-                    <div style={{ fontWeight: '500', marginBottom: '12px', fontSize: '1.1rem' }}>{idx === 0 ? 'Today' : day.day}</div>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>{day.icon}</div>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', fontSize: '1rem' }}>
-                      <span style={{ color: '#fff', fontWeight: 'bold' }}>{day.max}</span>
-                      <span style={{ color: 'rgba(255,255,255,0.5)' }}>{day.min}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* HOURLY BREAKDOWN SLIDER */}
-            <div className="hourly-breakdown hide-scrollbar" style={{ background: 'rgba(0,0,0,0.3)', borderRadius: '16px', padding: '25px', marginTop: '20px' }}>
-              <h4 style={{ margin: '0 0 20px 0', opacity: 0.9, textAlign: 'left', fontWeight: '400', fontSize: '1.2rem' }}>
-                Hourly Forecast: <strong style={{ color: '#fff', fontWeight: '600' }}>{selectedForecastDay === 0 ? 'Today' : weatherData?.forecast?.[selectedForecastDay]?.day}</strong>
-              </h4>
-              <div style={{ display: 'flex', overflowX: 'auto', gap: '30px', paddingBottom: '10px' }}>
-                {weatherData?.forecast?.[selectedForecastDay]?.hourly?.map((hour, idx) => (
-                  <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '60px' }}>
-                    <span style={{ fontSize: '0.95rem', opacity: 0.7, marginBottom: '10px' }}>{hour.time}</span>
-                    <span style={{ fontSize: '2rem', margin: '5px 0 10px 0' }}>{hour.icon}</span>
-                    <span style={{ fontWeight: '600', fontSize: '1.2rem' }}>{hour.temp}</span>
-                  </div>
+        <Dialog label="Weather" wide onClose={() => setIsWeatherModalOpen(false)}>
+          <header className="forecast-header">
+            <h2>{hubData?.weather_location || 'Your weather'}</h2>
+            <button className="round" aria-label="Close" onClick={() => setIsWeatherModalOpen(false)}><Icon name="close" /></button>
+          </header>
+          <div className="forecast-now">
+            <Icon name={weatherData?.condition || 'cloud'} />
+            <strong>{weatherData?.temp || '--°'}</strong>
+            <p>Feels like {weatherData?.feelsLike || '--°'}</p>
+          </div>
+          <div className="forecast-days">
+            {weatherData?.forecast?.map((day, i) => (
+              <button key={day.day} aria-pressed={selectedForecastDay === i} onClick={() => setSelectedForecastDay(i)}>
+                <span>{i === 0 ? 'Today' : day.day}</span>
+                <Icon name={day.icon} />
+                <b>{day.max}</b>
+                <span>{day.min}</span>
+              </button>
+            ))}
+          </div>
+          {chosenDay && (
+            <>
+              <h3>{selectedForecastDay === 0 ? 'Today' : chosenDay.day} by the hour</h3>
+              <div className="forecast-hours" tabIndex={0}>
+                {chosenDay.hourly.map((hour) => (
+                  <div key={hour.time}><span>{hour.time}</span><Icon name={hour.icon} /><b>{hour.temp}</b></div>
                 ))}
               </div>
-            </div>
-
-            <div className="modal-actions" style={{ marginTop: '35px' }}>
-              <button 
-                className="btn-close" 
-                style={{ width: '100%', padding: '16px', fontSize: '1.1rem', borderRadius: '12px', background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', cursor: 'pointer', transition: 'background 0.2s' }} 
-                onMouseOver={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-                onMouseOut={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
-                onClick={() => setIsWeatherModalOpen(false)}>
-                Close Forecast
-              </button>
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        </Dialog>
       )}
-      {/* ADD EVENT MODAL */}
+
       {isAddEventOpen && (
-        <div className="modal-overlay" onClick={() => setIsAddEventOpen(false)}>
-          <div className="modal-content add-event-form" onClick={(e) => e.stopPropagation()}>
-            <h3>Create New Event</h3>
-            <form onSubmit={handleAddEvent}>
-              <input type="text" placeholder="Event Title (e.g., Grocery Run)" required value={newEvent.title} onChange={e => setNewEvent({...newEvent, title: e.target.value})} />
-              <input type="date" required value={newEvent.date} onChange={e => setNewEvent({...newEvent, date: e.target.value})} />
-              <div className="time-inputs">
-                <input type="time" required value={newEvent.start} onChange={e => setNewEvent({...newEvent, start: e.target.value})} />
-                <span>to</span>
-                <input type="time" required value={newEvent.end} onChange={e => setNewEvent({...newEvent, end: e.target.value})} />
-              </div>
-              <div className="user-selector">
-                <p>Assign to:</p>
-                <div className="avatar-options">
-                  {hubMembers.map(u => (
-                    <div key={u.id} className={`avatar-choice ${newEvent.userId === u.id ? 'selected' : ''}`} style={{ backgroundColor: u.color }} onClick={() => setNewEvent({...newEvent, userId: u.id})} title={u.name}>
-                      {u.avatar}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              {formError && <p className="form-error" role="alert">{formError}</p>}
-              <div className="modal-actions">
-                <button type="button" className="btn-close" onClick={() => setIsAddEventOpen(false)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save to Google Calendar'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* EVENT DETAILS / VIEW MODAL */}
-      {eventToEdit && (
-        <div className="modal-overlay" onClick={() => setEventToEdit(null)}>
-          <div className="modal-content event-details-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="details-title">{eventToEdit.title}</h3>
-            <div className="details-time">{describeWhen(eventToEdit)}</div>
-            <p className="google-warning">🗓️ <em>This is synced directly from Google Calendar.</em></p>
-            <div className="modal-actions">
-              <button className="btn-close" onClick={() => setEventToEdit(null)}>Close</button>
+        <Dialog label="Add an event" onClose={() => setIsAddEventOpen(false)}>
+          <h2>Add an event</h2>
+          <form onSubmit={handleAddEvent}>
+            <label className="field"><span className="field-label">What</span>
+              <input type="text" required autoFocus autoComplete="off" value={newEvent.title} onChange={e => setNewEvent({ ...newEvent, title: e.target.value })} />
+            </label>
+            <div className="field-row">
+              <label className="field"><span className="field-label">Day</span>
+                <input type="date" required value={newEvent.date} onChange={e => setNewEvent({ ...newEvent, date: e.target.value })} />
+              </label>
+              <label className="field"><span className="field-label">Starts</span>
+                <input type="time" required value={newEvent.start} onChange={e => setNewEvent({ ...newEvent, start: e.target.value })} />
+              </label>
+              <label className="field"><span className="field-label">Ends</span>
+                <input type="time" required value={newEvent.end} onChange={e => setNewEvent({ ...newEvent, end: e.target.value })} />
+              </label>
             </div>
-          </div>
-        </div>
+            <fieldset>
+              <legend className="field-label">Who</legend>
+              <div className="people">
+                {hubMembers.map(member => (
+                  <button key={member.id} type="button" aria-pressed={newEvent.userId === member.id} aria-label={member.name} onClick={() => setNewEvent({ ...newEvent, userId: member.id })}>
+                    <Face person={member} />
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {formError && <p className="notice" role="alert">{formError}</p>}
+            <footer>
+              <button type="button" className="quiet" onClick={() => setIsAddEventOpen(false)}>Cancel</button>
+              <button type="submit" className="solid" disabled={saving}>{saving ? 'Saving…' : 'Save to Google Calendar'}</button>
+            </footer>
+          </form>
+        </Dialog>
       )}
 
+      {eventToEdit && (
+        <Dialog label={eventToEdit.title} onClose={() => setEventToEdit(null)}>
+          <h2 className="event-heading"><i style={toneStyle(eventToEdit.tone)}></i>{eventToEdit.title}</h2>
+          <p>{describeWhen(eventToEdit)}</p>
+          <p className="hint">From Google Calendar. Change or delete it there.</p>
+          <footer><button className="solid" onClick={() => setEventToEdit(null)}>Done</button></footer>
+        </Dialog>
+      )}
     </div>
   );
 }

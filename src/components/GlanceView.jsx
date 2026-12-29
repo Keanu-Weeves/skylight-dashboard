@@ -1,141 +1,61 @@
 import { upcomingLabel } from '../lib/calendarDays';
+import { PERSON_COLORS, sceneAt } from '../lib/look';
+import Icon from './Icon';
+import Scene from './Scene';
 import './GlanceView.css';
 
-export default function GlanceView({ currentTime, weatherData, activeLocation, hubData, upcomingEvents = [], goToScreen }) {
-  const getDayPeriod = () => {
-    const hour = currentTime.getHours();
-    if (hour >= 5 && hour < 12) return 'morning';
-    if (hour >= 12 && hour < 17) return 'afternoon';
-    if (hour >= 17 && hour < 21) return 'evening';
-    return 'night';
-  };
+function greeting(hour) {
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  if (hour >= 17 && hour < 21) return 'Good evening';
+  return 'Good night';
+}
 
-  const period = getDayPeriod();
-  const formattedTime = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const formattedDate = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-  // --- DYNAMIC DATABASE VARIABLES ---
-  const familyName = hubData?.family_name || 'Family';
-  const displayLocation = activeLocation || 'Location Pending';
-  
-  // Capitalize the first letter of the period for the greeting
-  const greetingPeriod = period.charAt(0).toUpperCase() + period.slice(1);
-
-  const videoMap = {
-    morning: '/videos/morning.mp4',
-    afternoon: '/videos/afternoon.mp4',
-    evening: '/videos/evening.mp4',
-    night: '/videos/night.mp4'
-  };
-
-  const currentVideo = videoMap[period];
+export default function GlanceView({ currentTime, weatherData, hubData, upcomingEvents = [], scene }) {
+  const [clock, half] = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).split(/\s/);
+  const date = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const comingUp = upcomingEvents.filter((event) => event.end > currentTime).slice(0, 4);
+  const forecast = weatherData?.forecast?.slice(0, 3) ?? [];
+
+  // Marks take their shade from the scene behind them, which can be dark in light mode
+  const { tone: sceneTone } = sceneAt(scene, currentTime);
+  const markColor = ({ tone }) => {
+    if (tone == null) return 'currentColor';
+    return sceneTone ? PERSON_COLORS[tone][sceneTone][1] : `var(--person-${tone}-mark)`;
+  };
 
   return (
-    <div className="glance-container">
-      <video
-      key={currentVideo}
-      className="background-video"
-      autoPlay
-      loop
-      muted
-      playsInline
-      >
-        <source src={currentVideo} type="video/mp4" />
-      </video>
-      <div className="dark-gradient-overlay" />
-
-      <div className="glance-layout">
-        
-        {/* TOP LEFT: Date, Time & Upcoming */}
-        <div className="region-top-left">
-          <h2 className="date-text">{formattedDate}</h2>
-          <h1 className="time-text">{formattedTime}</h1>
-          
-          <div className="upcoming-list">
-            <h3 className="list-header">UPCOMING</h3>
-            <hr className="divider" />
-              {comingUp.length > 0 ? (
-                comingUp.map((evt) => (
-                  <div key={evt.id} className="event-row">
-                    <span className="event-dot" style={{ backgroundColor: evt.userColor || 'rgba(255, 255, 255, 0.5)'}}></span>
-                    <span className="event-title" style={{ color: "white"}}>{evt.title}</span>
-                    <span className="event-date" style={{ color: "white"}}>{upcomingLabel(evt, currentTime)}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="event-row" style={{ opacity: 0.6, fontStyle: 'italic', }}>
-                  <span className="event-title" style={{ color: "white"}}>Schedule clear</span>
-                </div>
-              )}
-          </div>
-        </div>
-
-        {/* TOP RIGHT: Weather & Status */}
-        <div className="region-top-right">
-          
-          {/* System Status & Location */}
-          <div className="location-bar">
-            <div className="system-status">
-              <span className="cpu-dot"></span>
-              <span className="wifi-icon">📶</span>
-            </div>
-            {/* Dynamic Location Injected Here */}
-            <h3 className="location-text">{displayLocation.toUpperCase()}</h3>
-          </div>
-          <hr className="divider right-align" />
-          
-          <div className="current-weather">
-            {/* Dynamic Current Weather */}
-            <span className="weather-icon-large">{weatherData?.condition || '☀️'}</span>
-            <div className="temp-block">
-              <span className="current-temp">{weatherData?.temp || '--°'}</span>
-              <span className="feels-like">Feels like {weatherData?.feelsLike || '--°'}</span>
-            </div>
-          </div>
-
-          <div className="forecast-list">
-            <h3 className="list-header right-align">FORECAST</h3>
-            <hr className="divider right-align" />
-            {/* Dynamically render the first 3 days of the forecast array */}
-            {(weatherData?.forecast?.slice(0, 3) || []).map((day, idx) => (
-              <div key={idx} className="forecast-row">
-                <span className="forecast-day">{idx === 0 ? 'Today' : day.day}</span>
-                <span className="forecast-icon">{day.icon}</span>
-                <span className="forecast-high">{day.max}</span>
-                <span className="forecast-low">{day.min}</span>
-              </div>
+    <div className="glance">
+      <Scene id={scene} now={currentTime}>
+        <div className="glance-top">
+          <p className="glance-date">{date}</p>
+          <section className="glance-weather" aria-label="Weather">
+            <p className="glance-now"><Icon name={weatherData?.condition || 'cloud'} />{weatherData?.temp || '--°'}</p>
+            <p>Feels like {weatherData?.feelsLike || '--°'}{hubData?.weather_location && ` in ${hubData.weather_location}`}</p>
+            {forecast.map((day, i) => (
+              <p key={day.day} className="glance-day">
+                <span>{i === 0 ? 'Today' : day.day}</span><Icon name={day.icon} /><b>{day.max}</b><span>{day.min}</span>
+              </p>
             ))}
+          </section>
+        </div>
+
+        <div className="glance-bottom">
+          <div>
+            <h1 className="glance-clock">{clock}<small>{half}</small></h1>
+            <p className="glance-greeting">{greeting(currentTime.getHours())}, {hubData?.family_name || 'Our'} family</p>
           </div>
+          <section className="glance-next">
+            <h2>Coming up</h2>
+            {comingUp.map((event) => (
+              <p key={event.id}>
+                <i style={{ background: markColor(event) }}></i><b>{event.title}</b><span>{upcomingLabel(event, currentTime)}</span>
+              </p>
+            ))}
+            {comingUp.length === 0 && <p className="glance-clear">Nothing on the calendar</p>}
+          </section>
         </div>
-
-        {/* CENTER: Greeting */}
-        <div className="region-center">
-          {/* Dynamic Greeting Injected Here */}
-          <h1 className="greeting-text">Good {greetingPeriod}, {familyName} Family</h1>
-        </div>
-
-        {/* BOTTOM: Navigation */}
-        <div className="region-bottom">
-          <div className="navigation-controls" style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "20px",
-            marginBottom: "15px"
-          }}>
-              <button className="nav-arrow" onClick={() => goToScreen(0)}>◀ Tasks</button>
-            {/* iOS Style Swipe Dots */}
-            <div className="pagination-dots">
-              <span className="dot" onClick={() => goToScreen(0)} style={{ cursor: 'pointer' }}></span>
-              <span className="dot active"></span>
-              <span className="dot" onClick={() => goToScreen(2)} style={{ cursor: 'pointer' }}></span>
-            </div>
-
-            <button className="nav-arrow" onClick={() => goToScreen(2)}>Calendar ▶</button>
-          </div>
-        </div>
-
-      </div>
+      </Scene>
     </div>
   );
 }
