@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, eventsFor, findMember, formatTime, fromWeekStart, monthEvents, monthWeeks, nextEvent, rangeLabel, timedLayout, toEvent, upcomingLabel, weekDays } from '../src/lib/calendarDays.js'
+import { dayBoard } from '../src/lib/calendarBoard.js'
+import { addMonths, agenda, agendaLabel, dateKey, describeWhen, eventsFor, findMember, formatTime, fromWeekStart, monthEvents, monthWeeks, nextEvent, rangeLabel, timedLayout, toEvent, upcomingLabel, weekDays } from '../src/lib/calendarDays.js'
 
 const zone = (name) => { process.env.TZ = name }
 beforeEach(() => zone('America/New_York'))
@@ -28,22 +29,13 @@ test('an all-day event on a day whose midnight does not exist', () => {
   assert.deepEqual(weekDays(on(2026, 9, 9)).map((d) => d.getDate()), [6, 7, 8, 9, 10, 11, 12])
 })
 
-test('all-day events that overlap take separate rows, and long ones are cut to the week', () => {
-  const week = weekDays(on(2026, 12, 29))
-  const layout = bannerLayout([allDay('Grandma', '2026-12-30', '2027-01-05'), allDay('Trash', '2026-12-29', '2026-12-30'), allDay('School break', '2026-12-20', '2026-12-31'), allDay('Before', '2026-12-26', '2026-12-27'), allDay('After', '2027-01-03', '2027-01-04')], week)
-  assert.deepEqual(layout.map((b) => [b.event.title, b.from, b.to, b.lane, b.continuesBefore, b.continuesAfter]), [
-    ['School break', 0, 3, 0, true, false],
-    ['Trash', 2, 2, 1, false, false],
-    ['Grandma', 3, 6, 1, false, true],
-  ])
-})
-
 test('a timed event of a day or more goes in the all-day row, on every day it touches', () => {
   const trip = timed('Trip', on(2026, 12, 28, 15), on(2026, 12, 30, 11))
   assert.deepEqual(timedLayout([trip], on(2026, 12, 29)), [])
-  assert.deepEqual(bannerLayout([trip], weekDays(on(2026, 12, 29))).map((b) => [b.from, b.to]), [[1, 3]])
+  const allDayOn = (event) => weekDays(on(2026, 12, 29)).flatMap((day, i) => (dayBoard([event], day, true).allDay.length ? [i] : []))
+  assert.deepEqual(allDayOn(trip), [1, 2, 3])
   const untilMidnight = timed('Two days', on(2026, 12, 28), on(2026, 12, 30))
-  assert.deepEqual(bannerLayout([untilMidnight], weekDays(on(2026, 12, 29))).map((b) => [b.from, b.to]), [[1, 2]])
+  assert.deepEqual(allDayOn(untilMidnight), [1, 2])
 })
 
 test('an overnight event continues into the next morning', () => {

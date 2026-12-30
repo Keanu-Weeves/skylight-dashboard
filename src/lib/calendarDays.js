@@ -47,6 +47,11 @@ export function rangeLabel(days) {
 /** The events to show for the people chosen. The whole family's are for everyone, and choosing nobody shows everything. */
 export const eventsFor = (events, people) => (people.length === 0 ? events : events.filter((e) => e.personId === null || people.includes(e.personId)));
 
+/** The events, with any for someone no longer in the family given to everyone, so that they still have a place on the calendar. */
+export const knownPeople = (events, members) => events.map((event) => (
+  event.personId === null || members.some(({ id }) => id === event.personId) ? event : { ...event, personId: null, tone: null }
+));
+
 /** The family member an event seems to be for, if it doesn't say: the name after the dash, or else one mentioned in the title. */
 export function findMember(title, members = []) {
   const text = (title ?? '').normalize('NFC').toLowerCase();
@@ -72,6 +77,12 @@ function parseTime(time) {
 export const PERSON_KEY = 'hearthosPerson';
 export const FAMILY = 'family';
 
+// And whether it's part of someone's ordinary work or school, which the calendar can fold away
+export const KIND_KEY = 'hearthosKind';
+export const [ROUTINE, PLAN] = ['routine', 'plan'];
+/** Whether a title says so by itself. Only the whole title counts, so "Work party" and "No school" don't. */
+export const isRoutineTitle = (title) => /^(work|school|preschool|day ?care)$/i.test(title.trim());
+
 // "Dentist - Sam" without the name, or null if it doesn't end that way
 export function titleWithoutName(title, name) {
   const text = title.normalize('NFC').trimEnd();
@@ -89,6 +100,7 @@ export function toEvent(item, members) {
   const stored = item.extendedProperties?.private;
   const personId = stored?.[PERSON_KEY];
   const member = personId === FAMILY ? undefined : members?.find((m) => m.id === personId) ?? findMember(title, members);
+  const kind = [ROUTINE, PLAN].find((known) => known === stored?.[KIND_KEY]);
   const shortTitle = member ? titleWithoutName(title, member.name) : null;
   return {
     id: item.id,
@@ -96,6 +108,8 @@ export function toEvent(item, members) {
     nameInTitle: shortTitle !== null,
     personId: member?.id ?? null,
     stored,
+    kind: kind ?? null, // what someone chose, if they did
+    routine: kind ? kind === ROUTINE : isRoutineTitle(shortTitle ?? title),
     location: item.location ?? '',
     seriesId: item.recurringEventId ?? null,
     recurrence: item.recurrence,
@@ -110,39 +124,21 @@ export function toEvent(item, members) {
 }
 
 // Belongs in the row above the hours: all-day events, and timed ones that last a day or more
-const isBanner = (event) => event.allDay || event.end - event.start >= DAY_MINUTES * 60 * 1000;
+export const isBanner = (event) => event.allDay || event.end - event.start >= DAY_MINUTES * 60 * 1000;
 
-const touchesDay = (event, day) => {
+export const touchesDay = (event, day) => {
   const [from, to] = [startOfDay(day), addDays(day, 1)];
   return event.start < to && (event.end > from || (event.start >= from && event.end >= from));
 };
 
 // Earliest first, and the longest first when they start together
-const inOrder = (a, b) => a.start - b.start || b.end - a.end;
+export const inOrder = (a, b) => a.start - b.start || b.end - a.end;
 
 /** What a month's square lists: all-day events on each day they cover, then the day's other events by time. */
 export function monthEvents(events, day) {
   const key = dateKey(day);
   const banners = events.filter((e) => isBanner(e) && touchesDay(e, day)).sort(inOrder);
   return [...banners, ...events.filter((e) => !isBanner(e) && dateKey(e.start) === key).sort(inOrder)];
-}
-
-/** Places all-day events across these days, giving a new row to any that would overlap. */
-export function bannerLayout(events, days) {
-  const lanes = []; // the last day used in each row
-  return events.filter(isBanner).sort(inOrder).flatMap((event) => {
-    const covered = days.flatMap((day, i) => (touchesDay(event, day) ? [i] : []));
-    if (covered.length === 0) return [];
-    const [from, to] = [covered[0], covered[covered.length - 1]];
-    const free = lanes.findIndex((last) => last < from);
-    const lane = free === -1 ? lanes.length : free;
-    lanes[lane] = to;
-    return [{
-      event, from, to, lane,
-      continuesBefore: event.start < startOfDay(days[0]),
-      continuesAfter: event.end > addDays(days[days.length - 1], 1),
-    }];
-  });
 }
 
 const minutesIntoDay = (date) => date.getHours() * 60 + date.getMinutes();
@@ -203,8 +199,11 @@ export function describeWhen({ start, end, allDay }) {
   return `${day(start)}, ${formatTime(start)} – ${sameDay ? '' : `${day(end)}, `}${formatTime(end)}`;
 }
 
-/** The event that's on now or comes next. All-day events and long trips don't count, as they would hide everything else. */
-export const nextEvent = (events, now) => events.find((e) => !isBanner(e) && e.end > now);
+/** The event that's on now or comes next. All-day events and long trips don't count, as they would hide everything else. Work and school only do when nothing else is left. */
+export function nextEvent(events, now) {
+  const coming = events.filter((e) => !isBanner(e) && e.end > now);
+  return coming.find((e) => !e.routine) ?? coming[0];
+}
 
 /** Today and tomorrow for Home. `next` is what's on now or coming up, and `earlier` counts the finished events left out. */
 export function agenda(events, now) {

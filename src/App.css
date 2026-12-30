@@ -5,7 +5,7 @@
 
 /* Swiping sideways changes screens. Lists inside still scroll up and down by touch. */
 .screen-wrapper { position: absolute; inset: 0; touch-action: none; }
-.scene-content, .glance, .glance-panel, .lists-screen, .time-grid, .all-day-events { touch-action: pan-y; }
+.scene-content, .glance, .glance-panel, .lists-screen, .time-grid, .week-board, .all-day-events { touch-action: pan-y; }
 
 /* --- MENU --- */
 .menu { flex: none; width: 6rem; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1.6rem 0 1.2rem; overflow-y: auto; scrollbar-width: none; }

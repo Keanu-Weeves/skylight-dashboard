@@ -1,5 +1,5 @@
 // Turns events into what the form shows, and the form into what Google Calendar needs.
-import { FAMILY, PERSON_KEY, addDays, addMonths, dateKey, titleWithoutName } from './calendarDays.js';
+import { FAMILY, KIND_KEY, PERSON_KEY, PLAN, ROUTINE, addDays, addMonths, dateKey, titleWithoutName } from './calendarDays.js';
 
 export const REPEATS = [
   { id: 'never', name: 'Never' },
@@ -21,13 +21,13 @@ const shiftKey = (key, days) => new Date(Date.parse(`${key}T12:00Z`) + days * 24
 const daysBetween = (from, to) => (Date.parse(`${to}T12:00Z`) - Date.parse(`${from}T12:00Z`)) / (24 * 60 * 60 * 1000);
 
 /** An empty form for a day. Without a time it suggests the next hour today, or 9 AM. */
-export function newForm({ day, minutes, now, personId = null }) {
+export function newForm({ day, minutes, now, personId = null, allDay = false }) {
   const from = minutes ?? (dateKey(day) === dateKey(now) ? Math.min(now.getHours() + 1, 23) * 60 : 9 * 60);
   const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, from);
   const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, from + 60);
   return {
-    title: '', personId, location: '', allDay: false,
-    date: dateKey(start), start: clock(start), endDate: dateKey(end), end: clock(end),
+    title: '', personId, location: '', allDay, routine: null, // true or false once someone chooses
+    date: dateKey(start), start: clock(start), endDate: dateKey(allDay ? start : end), end: clock(end),
     repeat: 'never', until: '',
   };
 }
@@ -74,6 +74,7 @@ export function formFromEvent(event, series) {
     personId: source.personId,
     location: source.location,
     allDay: source.allDay,
+    routine: source.kind === null ? null : source.kind === ROUTINE,
     date: shiftKey(firstKey, shift),
     start: source.allDay ? '09:00' : clock(source.start),
     endDate: shiftKey(lastKey, shift),
@@ -158,8 +159,16 @@ export function changedEvent(form, before, timeZone, members = []) {
     const title = form.title.trim();
     body.summary = showName ? `${titleWithoutName(title, name) ?? title} - ${name}` : title;
   }
-  if (personChanged || (nameInTitle && body.summary !== undefined)) {
-    body.extendedProperties = { private: { ...before?.source.stored, [PERSON_KEY]: form.personId ?? FAMILY } };
+  const savePerson = personChanged || (nameInTitle && body.summary !== undefined);
+  const saveKind = form.routine !== null && differs('routine');
+  if (savePerson || saveKind) {
+    body.extendedProperties = {
+      private: {
+        ...before?.source.stored,
+        ...(savePerson && { [PERSON_KEY]: form.personId ?? FAMILY }),
+        ...(saveKind && { [KIND_KEY]: form.routine ? ROUTINE : PLAN }),
+      },
+    };
   }
   if (before ? differs('location') : form.location.trim()) body.location = form.location.trim();
 

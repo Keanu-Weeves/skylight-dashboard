@@ -24,6 +24,7 @@ Swipe between four screens, or use the menu:
 - **The forecast is a tap away.** The next 12 hours, seven days, weather alerts, and sunrise and sunset, for towns in the United States.
 - **Google Calendar stays in charge.** Add, edit, repeat, drag and delete events here, and each change is saved straight to your primary calendar.
 - **Every event has a person.** HearthOS saves who an event is for inside the Google event, and adds their name to its title in Google Calendar. For events added elsewhere it goes by the name, so "Dentist - Sam" takes Sam's color.
+- **Busy weeks stay readable.** Week has a row for each person or for each part of the day, so events never squeeze each other. Work and school fold into one line per person. Events titled "Work", "School", "Preschool" or "Daycare" fold by themselves, and a switch on the event form covers the rest.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
 - **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones when your week starts (Sunday or Monday) or on the days you choose, and monthly ones on the 1st.
 - **Dinner fills the grocery list.** Give a meal its ingredients, and one tap adds whatever isn't on the list yet. Type "milk, apples, dish soap" and each finds its own aisle.
@@ -92,7 +93,7 @@ Never add `VITE_` to the Google names or to `ALERT_URL`. Vite puts anything with
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server functions, crash recovery, the database scripts, when tasks reset and come due, how meals and groceries are sorted, where calendar events are placed, how towns are found, the demo family, the data download, what is sent to Google Calendar, and whether text is readable in every theme.
+Run the tests with `npm test`. They cover the server functions, crash recovery, the database scripts, when tasks reset and come due, how meals and groceries are sorted, where calendar events are placed and when they fold, how towns are found, the demo family, the data download, what is sent to Google Calendar, and whether text is readable in every theme.
 
 ### Know when something breaks
 

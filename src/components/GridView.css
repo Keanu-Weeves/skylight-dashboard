@@ -39,7 +39,13 @@
 
 .all-day-label { padding: 0.5rem 0.9rem 0 0; text-align: right; font-size: 0.82rem; color: var(--muted); }
 .all-day-events { gap: 0.25rem 0; padding: 0.3rem 0; max-height: 25vh; overflow-y: auto; scrollbar-width: none; }
-.all-day-event { min-height: 2rem; margin: 0 0.2rem; padding: 0 0.7rem; border-radius: 0.6rem; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.all-day-events > div { display: grid; align-content: start; gap: 0.25rem; min-width: 0; padding: 0 0.2rem; }
+.all-day-event { min-height: 2rem; padding: 0 0.7rem; border-radius: 0.6rem; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.person-heading { display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-width: 0; min-height: 2.75rem; padding: 0 0.3rem; font-weight: 500; }
+.person-heading > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.person-heading .face { width: 2.2rem; height: 2.2rem; font-size: 0.95rem; }
+.day-routines > div { display: flex; flex-wrap: wrap; gap: 0 1rem; min-width: 0; padding: 0 0.2rem; }
 
 /* 1.875rem is 30 minutes, which gives 12 AM some room */
 .time-column, .day-column { padding-top: 1.875rem; }
@@ -54,11 +60,53 @@
 .event-title.one-line { white-space: nowrap; text-overflow: ellipsis; }
 .event-start { font-size: 0.85rem; white-space: nowrap; }
 
+/* Someone's work or school hours, quietly behind their other plans */
+.routine-hours { position: absolute; padding: 0.4rem 0.6rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--raised) 70%, transparent); color: var(--muted); display: flex; align-items: flex-start; text-align: left; overflow: hidden; }
+
 .time-blocked-event.lifted { opacity: 0.35; }
 .time-blocked-event.held { z-index: 5; pointer-events: none; box-shadow: 0 0 0 2px var(--ink), var(--lifted); }
 
 .now-line { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; }
+.day-column + .day-column .now-line::before { display: none; }
 .now-line::before { content: ''; position: absolute; left: -0.3rem; top: calc(1px - 0.3rem); width: 0.6rem; height: 0.6rem; border-radius: 50%; background: inherit; }
+
+/* --- THE WEEK: A ROW FOR EACH PERSON OR PART OF THE DAY --- */
+.calendar-tools, .calendar-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; }
+.calendar-tools { width: 100%; }
+.calendar-tools .segment button { white-space: nowrap; }
+.calendar-layout .switch { gap: 0.7rem; white-space: nowrap; }
+
+.week-board { --names: 7.6rem; height: 100%; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.board-header { flex: none; position: sticky; top: 0; z-index: 10; display: grid; padding: 0.5rem 0 0.4rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.board-header:empty { display: none; }
+.board-body { flex: 1 0 auto; display: grid; margin-top: -1px; }
+.board-cell.last { padding-bottom: 5rem; } /* clear of the add button */
+.board-name, .board-cell { border-top: 1px solid var(--line); }
+.board-name { padding: 0.8rem 0.5rem 0.6rem 1.1rem; color: var(--muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+.board-name .face { width: 2.2rem; height: 2.2rem; margin-bottom: 0.3rem; font-size: 0.95rem; }
+.board-name .face + span { color: var(--ink); font-weight: 500; }
+.board-cell { display: flex; flex-direction: column; gap: 0.22rem; min-width: 0; padding: 0.4rem 0.4rem 0.6rem; border-left: 1px solid var(--line); }
+.board-cell.is-today { background: color-mix(in srgb, var(--raised) 45%, transparent); }
+.board-cell.target { background: var(--raised); }
+.board-empty { padding: 1.4rem; color: var(--muted); }
+
+.board-card { flex: none; position: relative; display: block; width: 100%; padding: 0.25rem 0.55rem 0.35rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--fill) 72%, var(--surface)); text-align: left; line-height: 1.3; }
+.board-card small { display: block; min-height: 1.3rem; padding-right: 1.6rem; font-size: 0.82rem; }
+.board-card b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.board-card .face { position: absolute; top: 0.3rem; right: 0.35rem; width: 1.4rem; height: 1.4rem; background: var(--mark) !important; color: var(--surface); font-size: 0.72rem; }
+.board-card.all-day small { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.board-card.all-day { padding-block: 0.35rem; }
+.board-card.all-day:not(.plain) b:not(:last-child) { padding-right: 1.6rem; }
+.board-card.plain { padding-block: 0.12rem; background: none; }
+.board-card.plain small { min-height: 0; padding: 0; color: var(--muted); }
+.board-card.lifted { opacity: 0.35; }
+
+.routine { flex: none; display: flex; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; min-height: 2rem; padding: 0 0.55rem; border-radius: 0.6rem; color: var(--muted); text-align: left; }
+.routine .face { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; }
+.routine > span:not(.face) { min-width: 0; line-height: 1.2; overflow-wrap: break-word; }
+.routine b { flex: none; min-width: 1.5rem; margin-left: auto; padding: 0 0.4rem; border-radius: 1rem; background: var(--raised); color: var(--ink); font-size: 0.8rem; font-weight: 500; line-height: 1.5rem; text-align: center; }
+.routine[aria-expanded='true'] { color: var(--ink); }
+.routine-events { display: grid; gap: 0.22rem; margin-bottom: 0.3rem; }
 
 /* --- THE MONTH BESIDE THE DAY --- */
 .calendar-board.with-month { display: grid; grid-template-columns: 21rem minmax(0, 1fr); }
@@ -117,14 +165,18 @@
 .calendar-status p { display: flex; align-items: center; gap: 1rem; min-height: 3rem; padding: 0.3rem 1.3rem; border-radius: 1.5rem; background: var(--ink); color: var(--bg); pointer-events: auto; }
 .calendar-status button { min-height: 2.4rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 
-@media (min-width: 861px) and (max-width: 1600px) {
-  .calendar-header { display: grid; grid-template-columns: 1fr auto; }
-  .calendar-weather { justify-self: end; }
-  .calendar-people { grid-row: 2; grid-column: 2; }
-  .calendar-header .segment { grid-row: 2; justify-self: start; }
+@media (max-width: 1500px) {
+  .board-cell { padding-inline: 0.2rem; }
+  .routine { gap: 0.3rem; padding-inline: 0.25rem; }
 }
 
 @media (max-width: 1180px) {
+  .week-board { --names: 5.6rem; }
+  .board-name { padding-left: 0.7rem; }
+  .board-card { padding-inline: 0.35rem; }
+  .board-card, .routine { font-size: 0.92rem; }
+  .routine .face { width: 1.3rem; height: 1.3rem; }
+  .routine b { min-width: 1.3rem; padding: 0 0.3rem; }
   .period h1 { font-size: 1.7rem; }
   .calendar-board.with-month { grid-template-columns: minmax(0, 1fr); }
   .mini-month { display: none; }
@@ -137,8 +189,12 @@
   .period { width: 100%; }
   .period h1 { margin-right: auto; font-size: 1.35rem; letter-spacing: -0.01em; }
   .period .quiet { padding: 0 0.6rem; }
-  .calendar-header .segment { order: 1; width: 100%; }
-  .calendar-header .segment button { padding: 0; }
+  .calendar-tools { order: 1; }
+  .calendar-layout { width: 100%; flex-wrap: nowrap; }
+  .calendar-tools > .segment { width: 100%; }
+  .calendar-layout .segment { flex: 1; }
+  .fold-what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .calendar-tools .segment button { padding: 0; }
   .calendar-people { order: 2; margin-right: auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .calendar-people button { flex: none; }
   .calendar-weather { order: 3; }
@@ -148,6 +204,12 @@
   .agenda-row { grid-template-columns: 5.2rem minmax(0, 1fr) auto; }
   .calendar-status { left: 0.8rem; right: 5.2rem; }
   .time-gutter { width: 3.6rem; }
+  .week-board { --names: 5.4rem; }
+  .board-name { padding-left: 0.8rem; font-size: 0.88rem; }
+  .one-day .board-header { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .one-day [aria-pressed='true'] .date-number:not(.is-today) { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--raised); font-size: 1.4rem; }
+  .routine { gap: 0.5rem; min-height: 2.75rem; padding-inline: 0.55rem; }
+  .board-card { padding-block: 0.4rem; }
   .day-column-header { flex-direction: column; gap: 0; }
   .calendar-event-pill .event-time { display: none; }
 }

@@ -211,3 +211,23 @@ test('typing a year digit by digit leaves the last day right', () => {
     assert.equal(form.endDate, '2029-01-01', `all day: ${allDay}`)
   }
 })
+
+test('the work or school switch follows the title until someone touches it', () => {
+  const blank = newForm({ day: new Date(2026, 11, 30), now: new Date(2026, 11, 1) })
+  const kind = (form, before) => changedEvent(form, before, 'UTC').extendedProperties?.private.hearthosKind
+  assert.equal(blank.routine, null)
+  assert.equal(kind({ ...blank, title: 'Work' }), undefined)
+  assert.equal(kind({ ...blank, title: 'Team call', routine: true }), 'routine')
+  assert.equal(kind({ ...blank, title: 'Work', routine: false }), 'plan')
+
+  const event = toEvent({ id: '1', summary: 'Team call', start: { dateTime: '2026-12-30T15:00:00Z' }, end: { dateTime: '2026-12-30T16:00:00Z' }, extendedProperties: { private: { other: 'kept', hearthosPerson: 'family' } } }, [])
+  const before = formFromEvent(event)
+  assert.deepEqual(changedEvent(before, before, 'UTC'), {})
+  assert.deepEqual(changedEvent({ ...before, routine: true }, before, 'UTC'), { extendedProperties: { private: { other: 'kept', hearthosPerson: 'family', hearthosKind: 'routine' } } })
+})
+
+test('adding from the all-day row starts and ends on that day, even late at night', () => {
+  const day = new Date(2026, 11, 30)
+  const form = newForm({ day, now: new Date(2026, 11, 30, 23, 40), allDay: true })
+  assert.deepEqual([form.allDay, form.date, form.endDate], [true, '2026-12-30', '2026-12-30'])
+})
