@@ -1,9 +1,10 @@
 import { Fragment, useRef, useState } from 'react';
 import { PARTS, dayBoard, inFamilyOrder } from '../lib/calendarBoard';
-import { agendaLabel, dateKey } from '../lib/calendarDays';
+import { agendaLabel, dateKey, whoIn } from '../lib/calendarDays';
 import { toneStyle } from '../lib/look';
 import { useEventDrag } from '../lib/useEventDrag';
 import Face from './Face';
+import Faces from './Faces';
 import RoutineLine from './RoutineLine';
 
 /**
@@ -46,7 +47,7 @@ export default function WeekBoard({ week, days, layout, fold, members, people, e
       >
         <small>{times}</small>
         <b>{event.title}</b>
-        {!plain && <Face person={memberOf(event.personId)} />}
+        {!plain && <Faces event={event} members={members} />}
       </button>
     );
   };
@@ -70,9 +71,9 @@ export default function WeekBoard({ week, days, layout, fold, members, people, e
     name: <><Face person={person} /><span>{person?.name ?? 'Family'}</span></>,
     add: (day) => onAdd(day, { personId: person?.id ?? null }),
     cells: days.map((day, i) => {
-      const mine = (event) => event.personId === (person?.id ?? null);
+      const mine = (event) => whoIn(event).includes(person?.id ?? null);
       const { allDay, routines, plans } = boards[i];
-      const routine = routines.find(mine);
+      const routine = routines.find(({ personId }) => personId === (person?.id ?? null));
       const start = routine?.events[0].start;
       const [before, after] = [plans.filter((e) => mine(e) && !(e.start >= start)), plans.filter((e) => mine(e) && e.start >= start)];
       return [...[...allDay.filter(mine), ...before].map((e) => card(e, day, true)), ...(routine ? [line(routine, day, false)] : []), ...after.map((e) => card(e, day, true))];

@@ -145,15 +145,26 @@ function writeRepeat({ repeat, until, allDay }) {
   return [`RRULE:${rule};UNTIL=${last}`];
 }
 
-/** What to send to Google: everything for a new event, or only what's different from the form as it opened. */
-export function changedEvent(form, before, timeZone, members = []) {
+/**
+ * The calendar a new event is saved to: the default for whoever it's for, or else the family's, or else any that can be added to.
+ * The default is the one chosen last, or the first that was shared.
+ */
+export function calendarFor(calendars, personId) {
+  const open = calendars.filter(({ writable, detail }) => writable && detail === 'full')
+    .sort((a, b) => (b.default_since ?? '').localeCompare(a.default_since ?? ''));
+  return open.find((calendar) => calendar.person_id === personId) ?? open.find((calendar) => calendar.person_id === null) ?? open[0] ?? null;
+}
+
+/** What to send to Google: everything for a new event, or only what's different from the form as it opened. `ownerId` is whose calendar it's on. */
+export function changedEvent(form, before, timeZone, members = [], ownerId = null) {
   const differs = (...fields) => !before || fields.some((field) => form[field] !== before[field]);
   const body = {};
   const personChanged = differs('personId');
   const nameInTitle = before?.source.nameInTitle;
 
-  // The name also goes after a dash, so that Google Calendar shows who it's for. HearthOS leaves it out on its own screens.
-  const name = members.find((member) => member.id === form.personId)?.name;
+  // The name also goes after a dash, so that Google Calendar shows who it's for, unless it's on their own calendar.
+  // HearthOS leaves it out on its own screens.
+  const name = form.personId === ownerId ? undefined : members.find((member) => member.id === form.personId)?.name;
   const showName = name && (personChanged || nameInTitle);
   if (differs('title') || (personChanged && (nameInTitle || name))) {
     const title = form.title.trim();

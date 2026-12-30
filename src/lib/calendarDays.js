@@ -45,12 +45,47 @@ export function rangeLabel(days) {
 }
 
 /** The events to show for the people chosen. The whole family's are for everyone, and choosing nobody shows everything. */
-export const eventsFor = (events, people) => (people.length === 0 ? events : events.filter((e) => e.personId === null || people.includes(e.personId)));
+export const eventsFor = (events, people) => (people.length === 0 ? events : events.filter((e) => e.people.length === 0 || e.people.some((id) => people.includes(id))));
+
+/** The people an event is for, with null standing for the whole family. */
+export const whoIn = (event) => (event.people.length === 0 ? [null] : event.people);
 
 /** The events, with any for someone no longer in the family given to everyone, so that they still have a place on the calendar. */
-export const knownPeople = (events, members) => events.map((event) => (
-  event.personId === null || members.some(({ id }) => id === event.personId) ? event : { ...event, personId: null, tone: null }
-));
+export const knownPeople = (events, members) => events.map((event) => {
+  const people = event.people.filter((id) => members.some((member) => member.id === id));
+  return people.length === event.people.length ? event : withPeople(event, people, members);
+});
+
+function withPeople(event, people, members) {
+  const only = people.length === 1 ? members.find(({ id }) => id === people[0]) : null;
+  const personId = people.includes(event.personId) ? event.personId : people[0] ?? null;
+  return { ...event, people, personId, tone: only?.tone ?? null };
+}
+
+/**
+ * The same event on several calendars, such as an invitation, as one event for everyone who has it.
+ * The copy that can be changed stands for the rest and keeps its own `personId`, and `copies` has the ids of all of them.
+ */
+export function mergeCopies(events, members) {
+  const groups = new Map();
+  for (const event of events) {
+    const same = event.uid ? `${event.uid} ${+event.start} ${+event.end}` : event.id;
+    groups.set(same, [...(groups.get(same) ?? []), event]);
+  }
+  return [...groups.values()].map((copies) => {
+    if (copies.length === 1) return copies[0];
+    const main = copies.find((event) => event.canEdit) ?? copies[0];
+    const whole = copies.some((event) => event.people.length === 0);
+    const people = whole ? [] : [...new Set(copies.flatMap((event) => event.people))];
+    return { ...withPeople(main, people, members), personId: main.personId, copies: copies.map(({ id }) => id) };
+  });
+}
+
+/** What just loaded, with the last known events of any calendar that couldn't be reached. */
+export function keepUnloaded(fresh, before, problems) {
+  const failed = problems.filter(({ why }) => why !== 'gone').map(({ calendar }) => calendar);
+  return [...fresh, ...before.filter((event) => failed.includes(event.calendarId))];
+}
 
 /** The family member an event seems to be for, if it doesn't say: the name after the dash, or else one mentioned in the title. */
 export function findMember(title, members = []) {
@@ -91,31 +126,46 @@ export function titleWithoutName(title, name) {
   return text.slice(0, text.length - suffix.length).match(/^(.*\S)\s*-\s*$/s)?.[1] ?? null;
 }
 
-/** An event from Google in the form the screens use, or null if it has no usable start. All-day events end at the start of the day after. */
-export function toEvent(item, members) {
+// Whoever the event says, then whoever its calendar belongs to. On someone's own calendar only "- Sam" at the end
+// makes it Sam's, since "Lunch with Sam" is still for the calendar's owner.
+function memberFor(item, title, calendar, members = []) {
+  const personId = item.extendedProperties?.private?.[PERSON_KEY];
+  if (personId === FAMILY) return undefined;
+  const owner = members.find(({ id }) => id === calendar?.person_id);
+  return members.find(({ id }) => id === personId)
+    ?? (owner ? [...members].sort((a, b) => b.name.length - a.name.length).find(({ name }) => titleWithoutName(title, name) !== null) ?? owner : findMember(title, members));
+}
+
+/** An event from the server in the form the screens use, or null if it has no usable start. All-day events end at the start of the day after. */
+export function toEvent(item, members, calendars = []) {
   const start = parseTime(item.start);
   if (Number.isNaN(start.getTime())) return null;
   const end = parseTime(item.end);
   const title = item.summary || 'Untitled Event';
   const stored = item.extendedProperties?.private;
-  const personId = stored?.[PERSON_KEY];
-  const member = personId === FAMILY ? undefined : members?.find((m) => m.id === personId) ?? findMember(title, members);
+  const calendar = calendars.find(({ id }) => id === item.calendar);
+  const member = memberFor(item, title, calendar, members);
   const kind = [ROUTINE, PLAN].find((known) => known === stored?.[KIND_KEY]);
   const shortTitle = member ? titleWithoutName(title, member.name) : null;
   return {
-    id: item.id,
+    id: item.calendar ? `${item.calendar} ${item.id}` : item.id, // Google can use the same id on two calendars
+    googleId: item.id,
+    calendarId: item.calendar ?? null,
+    uid: item.uid ?? null,
+    hidden: item.hidden === true, // only when it is, not what
     title: shortTitle ?? title,
     nameInTitle: shortTitle !== null,
-    personId: member?.id ?? null,
+    people: member ? [member.id] : [], // empty for the whole family
+    personId: member?.id ?? null, // who this copy is for, which is what the event form changes
     stored,
     kind: kind ?? null, // what someone chose, if they did
-    routine: kind ? kind === ROUTINE : isRoutineTitle(shortTitle ?? title),
+    routine: kind ? kind === ROUTINE : calendar?.routine === true || isRoutineTitle(shortTitle ?? title),
     location: item.location ?? '',
     seriesId: item.recurringEventId ?? null,
     recurrence: item.recurrence,
-    hasGuests: Boolean(item.attendees?.some((guest) => !guest.self && !guest.resource)),
+    hasGuests: item.hasGuests === true,
     // Invitations, birthdays and the like can only be changed where they came from
-    canEdit: (item.eventType ?? 'default') === 'default' && (!item.organizer || item.organizer.self === true || item.guestsCanModify === true),
+    canEdit: !item.hidden && calendar?.writable !== false && (item.eventType ?? 'default') === 'default' && (!item.organizer || item.organizer.self === true || item.guestsCanModify === true),
     start,
     end: end >= start ? end : start,
     allDay: !item.start.dateTime,

@@ -93,7 +93,9 @@
 .board-card { flex: none; position: relative; display: block; width: 100%; padding: 0.25rem 0.55rem 0.35rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--fill) 72%, var(--surface)); text-align: left; line-height: 1.3; }
 .board-card small { display: block; min-height: 1.3rem; padding-right: 1.6rem; font-size: 0.82rem; }
 .board-card b { display: block; font-weight: 500; overflow-wrap: anywhere; }
-.board-card .face { position: absolute; top: 0.3rem; right: 0.35rem; width: 1.4rem; height: 1.4rem; background: var(--mark) !important; color: var(--surface); font-size: 0.72rem; }
+.board-card .faces { position: absolute; top: 0.3rem; right: 0.35rem; }
+.board-card .face { width: 1.4rem; height: 1.4rem; font-size: 0.72rem; }
+.board-card .face:only-child { background: var(--mark) !important; color: var(--surface); }
 .board-card.all-day small { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .board-card.all-day { padding-block: 0.35rem; }
 .board-card.all-day:not(.plain) b:not(:last-child) { padding-right: 1.6rem; }

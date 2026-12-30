@@ -1,5 +1,5 @@
 import { addDays, agendaLabel, dateKey, monthEvents } from '../lib/calendarDays';
-import Face from './Face';
+import Faces from './Faces';
 
 /** The days ahead as a list. Days with nothing on are left out. */
 export default function AgendaList({ days, events, members, now, onSelect }) {
@@ -19,7 +19,7 @@ export default function AgendaList({ days, events, members, now, onSelect }) {
               <button key={event.id} className={`agenda-row ${event.end <= now ? 'past' : ''}`} onClick={() => onSelect(event)}>
                 <time>{agendaLabel(event, day)}</time>
                 <span><b>{event.title}</b>{event.location && <small>{event.location}</small>}</span>
-                <Face person={members.find((member) => member.id === event.personId)} />
+                <Faces event={event} members={members} />
               </button>
             ))}
           </div>

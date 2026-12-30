@@ -25,5 +25,5 @@
   .dialog .settings { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 1.1rem; }
   .settings nav { grid-row: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0; }
   .settings nav h2 { flex: 1 0 100%; margin-bottom: 0.6rem; }
-  .settings nav button { flex-direction: column; justify-content: center; gap: 0.2rem; flex: 1; margin: 0; padding: 0.4rem 0.2rem; font-size: 0.85rem; }
+  .settings nav button { flex-direction: column; justify-content: center; gap: 0.2rem; flex: 1 1 18%; min-width: 0; margin: 0; padding: 0.4rem 0; font-size: 0.8rem; }
 }

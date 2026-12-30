@@ -6,6 +6,7 @@ import { fetchHub, saveHub } from '../services/hubService';
 import { downloadExport } from '../services/exportService';
 import { signOut } from '../services/googleAuth';
 import { useTowns } from '../services/useTowns';
+import Calendars from './Calendars';
 import Dialog from './Dialog';
 import Icon from './Icon';
 import Members from './Members';
@@ -15,8 +16,9 @@ import './SettingsModal.css';
 
 const SECTIONS = [
   { id: 'family', name: 'Family', icon: 'person' },
+  { id: 'calendars', name: 'Calendars', icon: 'calendar' },
   { id: 'home', name: 'Home', icon: 'home' },
-  { id: 'screen', name: 'This screen', icon: 'moon' },
+  { id: 'screen', name: 'Screen', icon: 'moon' },
   { id: 'account', name: 'Account', icon: 'settings' },
 ];
 
@@ -49,7 +51,7 @@ function Account({ session }) {
 }
 
 // Family and Home are saved together. The other sections take effect as they're changed.
-function SettingsForm({ session, saved, look, startAt, onLook, onClose, onSaved }) {
+function SettingsForm({ session, saved, look, startAt, notice, onCalendars, onLook, onClose, onSaved }) {
   const [section, setSection] = useState(startAt);
   const [familyName, setFamilyName] = useState(saved.hub.family_name ?? '');
   const [members, setMembers] = useState(saved.members);
@@ -110,6 +112,7 @@ function SettingsForm({ session, saved, look, startAt, onLook, onClose, onSaved 
             </fieldset>
           </>
         )}
+        {section === 'calendars' && <Calendars members={saved.members} notice={notice} onChanged={onCalendars} />}
         {section === 'home' && (
           <>
             <TownField label="Where you live, for the weather" towns={towns} />
@@ -134,8 +137,8 @@ function SettingsForm({ session, saved, look, startAt, onLook, onClose, onSaved 
   );
 }
 
-/** Settings, opened at one of its sections. */
-export default function SettingsModal({ session, look, startAt = 'family', onLook, onClose, onSaved }) {
+/** Settings, opened at one of its sections. `notice` is how connecting a calendar went, and `onCalendars` runs when what they show changes. */
+export default function SettingsModal({ session, look, startAt = 'family', notice, onCalendars, onLook, onClose, onSaved }) {
   const [saved, setSaved] = useState(null); // { hub, members } once loaded
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0); // going up loads the settings again
@@ -153,7 +156,7 @@ export default function SettingsModal({ session, look, startAt = 'family', onLoo
     return () => { active = false; };
   }, [session.user.id, attempt]);
 
-  if (saved) return <Dialog label="Settings" onClose={onClose} sticky wide><SettingsForm {...{ session, saved, look, startAt, onLook, onClose, onSaved }} /></Dialog>;
+  if (saved) return <Dialog label="Settings" onClose={onClose} sticky wide><SettingsForm {...{ session, saved, look, startAt, notice, onCalendars, onLook, onClose, onSaved }} /></Dialog>;
   if (!loadFailed) return <Dialog label="Settings" onClose={onClose}><p>Loading settings…</p></Dialog>;
   return (
     <Dialog label="Settings" onClose={onClose}>

@@ -2,13 +2,15 @@ import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import { isDemo, leaveDemo } from './demo/mode';
-import { fetchHomeEvents } from './services/calendarService';
-import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
+import { UNREACHABLE, fetchHomeEvents, loadProblem } from './services/calendarService';
+import { useHandOver } from './services/googleAuth';
+import { connectAccount, finishConnecting } from './services/googleAccounts';
 import { fetchHub } from './services/hubService';
 import { setReportScreen } from './services/crashReport';
 import { useWeather } from './services/useWeather';
 import { useSleep } from './lib/useSleep';
 import { forecastView } from './lib/weather';
+import { keepUnloaded, mergeCopies } from './lib/calendarDays';
 import { isDark, isNight } from './lib/look';
 import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStorage';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
@@ -26,6 +28,7 @@ import './App.css';
 
 const screens = ['home', 'calendar', 'tasks', 'kitchen'];
 const NO_MEMBERS = [];
+const NO_EVENTS = { userId: null, events: null, calendars: null, problems: [] };
 const RETRY_MS = 30 * 1000;
 
 export default function App() {
@@ -36,10 +39,10 @@ export default function App() {
   const [hubState, setHubState] = useState({}); // { userId, status: 'ready' | 'setup' | 'unreachable', hub, members, stale }. `stale` is a new object each time a reload fails.
   const [attempt, setAttempt] = useState(0); // going up tries to connect again
   const [showSettings, setShowSettings] = useState(null); // the section it opens at
-  const [upcomingEvents, setUpcomingEvents] = useState(null); // null until they load
+  const [connected, setConnected] = useState(null); // how connecting a calendar went: { ok, text }
+  const [upcoming, setUpcoming] = useState(NO_EVENTS); // for Home. Events and calendars are null until they load.
   const [eventChanges, setEventChanges] = useState(0); // going up loads Home's events again
   const reloadEvents = () => setEventChanges((n) => n + 1);
-  const { googleToken, needsReconnect } = useGoogleToken(session);
 
   const userId = session?.user?.id;
   const accessToken = session?.access_token;
@@ -47,6 +50,11 @@ export default function App() {
   const hubData = hubStatus === 'ready' ? hubState.hub : null;
   const hubMembers = hubStatus === 'ready' ? hubState.members : NO_MEMBERS;
   const stale = hubState.userId === userId ? hubState.stale : null;
+  const handedOver = useHandOver(session, hubStatus);
+  const eventVersion = hubStatus === 'ready' && handedOver ? handedOver + eventChanges : 0; // 0 until there's something to load
+  const { events: homeEvents, calendars, problems, unreachable } = upcoming.userId === userId ? upcoming : NO_EVENTS;
+  const upcomingEvents = useMemo(() => homeEvents && mergeCopies(homeEvents, hubMembers), [homeEvents, hubMembers]);
+  const lost = problems.find(({ why }) => why === 'reconnect'); // a calendar whose access Google ended
   const connectionFailure = session ? (hubStatus === 'unreachable' ? hubState : null) : authFailure;
 
   // --- DASHBOARD NAVIGATION STATE ---
@@ -141,14 +149,16 @@ export default function App() {
 
   // Load upcoming events, and check for changes every 5 minutes
   useEffect(() => {
-    if (!googleToken) return;
+    if (!eventVersion) return;
     let active = true;
     async function loadEvents() {
       try {
-        const events = await fetchHomeEvents(googleToken, hubMembers);
-        if (active) setUpcomingEvents(events);
+        const loaded = await fetchHomeEvents(hubMembers);
+        if (active) setUpcoming((was) => ({ ...loaded, userId, unreachable: false, events: keepUnloaded(loaded.events, (was.userId === userId && was.events) || [], loaded.problems) }));
       } catch (error) {
-        console.error("Failed to fetch calendar events:", error); // The last events stay on screen
+        console.error("Failed to fetch calendar events:", error);
+        // The last events stay on screen, with a note that they may be old
+        if (active) setUpcoming((was) => ({ ...(was.userId === userId ? was : NO_EVENTS), userId, unreachable: true }));
       }
     }
     loadEvents();
@@ -157,7 +167,28 @@ export default function App() {
       active = false;
       clearInterval(eventsInterval);
     };
-  }, [googleToken, hubMembers, eventChanges]);
+  }, [userId, hubMembers, eventVersion]);
+
+  // Someone just came back from connecting a calendar at Google, so finish that and show them its choices
+  useEffect(() => {
+    if (hubStatus !== 'ready') return;
+    finishConnecting().then((result) => {
+      if (!result) return;
+      setConnected(result);
+      setShowSettings('calendars');
+      reloadEvents();
+    });
+  }, [hubStatus]);
+  const closeSettings = () => {
+    setShowSettings(null);
+    setConnected(null);
+  };
+  const openCalendars = () => setShowSettings('calendars');
+  const reconnect = () => connectAccount(lost.email).catch((error) => {
+    console.error('Reconnecting failed:', error);
+    setConnected({ ok: false, text: "Google's page couldn't be opened. Check your connection and try again." });
+    openCalendars();
+  });
 
   // --- SWIPE ANIMATION LOGIC ---
   const slideVariants = {
@@ -192,15 +223,17 @@ export default function App() {
         look={look}
         asleep={asleep}
         night={night}
-        disconnected={needsReconnect}
+        disconnected={Boolean(lost)}
         onSleep={sleepNow}
         onNavigate={handleNavigate}
         hubMembers={hubMembers}
-        googleToken={googleToken}
+        calendars={calendars}
         onEventsChanged={reloadEvents}
+        eventsNote={unreachable ? UNREACHABLE : loadProblem(problems)}
+        onConnect={openCalendars}
       />
     );
-    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} weekStart={hubData?.week_starts_on} swipe={swipe} onChanged={reloadEvents} />;
+    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} weekStart={hubData?.week_starts_on} swipe={swipe} version={eventVersion} onChanged={reloadEvents} onConnect={openCalendars} />;
     return <ListsView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
   };
 
@@ -241,9 +274,11 @@ export default function App() {
           look={look}
           startAt={showSettings}
           onLook={changeLook}
-          onClose={() => setShowSettings(null)}
+          notice={connected}
+          onCalendars={reloadEvents}
+          onClose={closeSettings}
           onSaved={() => {
-            setShowSettings(null);
+            closeSettings();
             setAttempt((n) => n + 1); // loads the family again
           }}
         />
@@ -253,9 +288,9 @@ export default function App() {
         {isDemo && !asleep && (
           <p className="demo-note">You're visiting the Riveras. Nothing here is saved.<button onClick={leaveDemo}>Set up my family</button></p>
         )}
-        {needsReconnect && !asleep && (
-          <button className="reconnect-btn" onClick={signInWithGoogle}>
-            Calendar disconnected. Tap to reconnect Google.
+        {lost && !asleep && (
+          <button className="reconnect-btn" onClick={reconnect}>
+            {lost.email} is disconnected. Tap to reconnect Google.
           </button>
         )}
         <div className="screens">

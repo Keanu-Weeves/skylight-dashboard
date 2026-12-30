@@ -103,3 +103,24 @@ export function demoEvents(now) {
     meeting('Team call', 'Leo', 10, 0, 60, 'MO,WE,FR'),
   ].map((item, i) => ({ id: `demo${i}`, organizer: { self: true }, ...item }));
 }
+
+/** The demo's connected Google accounts and their calendars, each with its events. */
+export function demoCalendars(now) {
+  const events = demoEvents(now);
+  const forPerson = (name) => events.filter((event) => event.extendedProperties.private.hearthosPerson === person(name) && event.summary !== 'Team call - Leo');
+  const calendar = (id, name, who, list, more) => ({ id: uuid(10, id), google_calendar_id: `demo-${id}`, name, person_id: person(who), detail: 'full', writable: true, routine: false, default_since: null, main: false, events: list, ...more });
+  return [
+    {
+      id: uuid(11, 1), email: 'maya@example.com', calendars: [
+        calendar(1, 'Maya', 'Maya', forPerson('Maya'), { main: true }),
+        calendar(2, 'Family', null, events.filter((event) => ![person('Maya'), person('Leo')].includes(event.extendedProperties.private.hearthosPerson))),
+      ],
+    },
+    {
+      id: uuid(11, 2), email: 'leo@example.com', calendars: [
+        calendar(3, 'Leo', 'Leo', forPerson('Leo'), { main: true }),
+        calendar(4, 'Leo at work', 'Leo', events.filter((event) => event.summary === 'Team call - Leo'), { detail: 'busy', writable: false, routine: true }),
+      ],
+    },
+  ];
+}

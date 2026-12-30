@@ -1,18 +1,25 @@
 import { useRef, useState } from 'react';
 import { isRoutineTitle } from '../lib/calendarDays';
-import { REPEATS, changedEvent, formProblem, withChange } from '../lib/eventForm';
+import { REPEATS, calendarFor, changedEvent, formProblem, withChange } from '../lib/eventForm';
 import { TIME_ZONE, saveEvent, saveProblem } from '../services/calendarService';
 import { newId } from '../lib/newId';
 import Face from './Face';
 import './EventForm.css';
 
-/** Adds an event, or changes one. `eventId` and `before` are left out for a new one, and `scope` is 'one' or 'all' for a repeating one. */
-export default function EventForm({ start, before, eventId, scope, members, token, onBusy, onSaved, onCancel }) {
+/** Adds an event, or changes one. `eventId`, `calendarId` and `before` are left out for a new one, and `scope` is 'one' or 'all' for a repeating one. */
+export default function EventForm({ start, before, eventId, calendarId, scope, members, calendars, onBusy, onSaved, onCancel }) {
   const [form, setForm] = useState(start);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false); // set at once, so a double tap can't save twice
   const [createId] = useState(() => newId().replaceAll('-', '')); // trying again can't add the event twice
+  const [chosenId, setChosenId] = useState(null); // the calendar for a new event, once someone picks it
+  const [triedId, setTriedId] = useState(null); // and where it stays after a try, as that one may have reached Google
+  const loaded = calendars ?? [];
+  const choices = loaded.filter(({ writable, detail }) => writable && detail === 'full');
+  // A change only ever goes to the event's own calendar, since other calendars can have the same event
+  const fixedId = calendarId ?? triedId;
+  const calendar = fixedId ? loaded.find(({ id }) => id === fixedId) : choices.find(({ id }) => id === chosenId) ?? calendarFor(loaded, form.personId);
 
   const change = (values) => { setForm((was) => withChange(was, values)); setProblem(''); };
   const custom = form.repeat === 'custom'; // its days are part of a rule this form can't show
@@ -24,22 +31,23 @@ export default function EventForm({ start, before, eventId, scope, members, toke
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (savingRef.current) return;
-    const wrong = token ? formProblem(form, before) : "Google Calendar isn't connected right now, so this can't be saved.";
+    const wrong = calendar ? formProblem(form, before) : !calendars ? "Your calendars haven't loaded yet. Try again in a moment." : fixedId ? "This event's calendar isn't shared here anymore." : 'Connect a Google calendar in Settings first, so there is somewhere to keep this.';
     setProblem(wrong ?? '');
     if (wrong) return;
-    const body = changedEvent(form, before, TIME_ZONE, members);
+    const body = changedEvent(form, before, TIME_ZONE, members, calendar.person_id);
     if (Object.keys(body).length === 0) return onCancel(); // nothing to save
 
     savingRef.current = true;
     setSaving(true);
     onBusy(true);
     try {
-      const item = await saveEvent(token, { id: eventId, createId, body, notify: hasGuests });
+      const item = await saveEvent({ calendar: calendar.id, id: eventId, createId, body, notify: hasGuests });
       onBusy(false);
       onSaved({ item });
     } catch (error) {
       console.error('Failed to save the event:', error);
       setProblem(saveProblem(error));
+      if (!error.code || error.code === 'try_again') setTriedId(calendar.id);
       setSaving(false);
       onBusy(false);
       savingRef.current = false;
@@ -90,7 +98,14 @@ export default function EventForm({ start, before, eventId, scope, members, toke
         )}
         {!form.allDay && (
           <label className="switch">Part of work or school
-            <input type="checkbox" role="switch" checked={form.routine ?? isRoutineTitle(form.title)} onChange={(e) => change({ routine: e.target.checked })} />
+            <input type="checkbox" role="switch" checked={form.routine ?? (calendar?.routine || isRoutineTitle(form.title))} onChange={(e) => change({ routine: e.target.checked })} />
+          </label>
+        )}
+        {!before && choices.length > 1 && (
+          <label className="event-row"><span>Calendar</span>
+            <select value={calendar?.id ?? ''} disabled={triedId !== null} onChange={(e) => setChosenId(e.target.value)}>
+              {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
           </label>
         )}
         <label className="event-row"><span>Where</span>

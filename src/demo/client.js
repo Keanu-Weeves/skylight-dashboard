@@ -3,7 +3,7 @@ import { newId } from '../lib/newId.js';
 import { demoTables } from './family.js';
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
-const SESSION = { access_token: 'demo', provider_token: 'demo', user: { id: 'demo' } };
+const SESSION = { access_token: 'demo', user: { id: 'demo' } };
 
 // The database does this with a trigger
 function stamp(tables, row, before) {

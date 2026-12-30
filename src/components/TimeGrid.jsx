@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { dayBoard, inFamilyOrder, shownInHours } from '../lib/calendarBoard';
-import { dateKey, formatTime, timedLayout } from '../lib/calendarDays';
+import { dateKey, formatTime, timedLayout, whoIn } from '../lib/calendarDays';
 import { moveEvent } from '../lib/eventForm';
 import { toneStyle } from '../lib/look';
 import { useEventDrag } from '../lib/useEventDrag';
@@ -29,8 +29,8 @@ export default function TimeGrid({ day, layout, fold, members, people, events, n
   const byPerson = layout === 'person';
   const columns = (byPerson ? [null, ...members.filter((member) => people.length === 0 || people.includes(member.id))] : [undefined]).map((person) => {
     const id = person?.id ?? null;
-    const theirs = byPerson ? events.filter((event) => event.personId === id) : events;
-    const board = dayBoard(theirs, day, fold);
+    const theirs = byPerson ? events.filter((event) => whoIn(event).includes(id)) : events;
+    const board = dayBoard(theirs, day, fold, byPerson ? id : undefined);
     return {
       key: id ?? 'all', person, id, board,
       shown: shownInHours(theirs, board, isOpen),
@@ -143,7 +143,7 @@ export default function TimeGrid({ day, layout, fold, members, people, events, n
                     {...block(item)}
                   />
                 ))}
-                {held && (!byPerson || held.personId === id) && timedLayout([held], day).map((item) => <div key="held" className="time-blocked-event held" {...block(item)} />)}
+                {held && (!byPerson || whoIn(held).includes(id)) && timedLayout([held], day).map((item) => <div key="held" className="time-blocked-event held" {...block(item)} />)}
                 {dateKey(day) === dateKey(now) && <div className="now-line" style={{ top: rem(nowMinutes) }}></div>}
               </div>
             </div>

@@ -1,5 +1,7 @@
-// Google's calendar access lasts an hour. Renewing it takes the app's client secret, so it happens here
-// and not in the browser. The refresh token is kept in a cookie that scripts on the page can't read.
+// Signing in with Google also gives access to that person's calendar. PUT hands it to the family's shared calendars.
+// Until there is a family, it waits in a cookie that scripts on the page can't read.
+// POST is only for screens still running the version before shared calendars, which asked for access themselves.
+import { addAccount, allowsCalendars, answer as answerSafely, familyOf, renew } from './_google.js'
 import { signedInUser } from './_user.js'
 
 const COOKIE = 'hearthos_google'
@@ -26,6 +28,29 @@ function savedToken(request, userId) {
 async function sentToken(request) {
   const body = await request.json().catch(() => null)
   return typeof body?.refresh_token === 'string' ? body.refresh_token : ''
+}
+
+/** Shares the calendar of whoever is signed in, if this browser has access to it that wasn't handed over yet. */
+export async function PUT(request) {
+  return answerSafely('google-token', request, async (id) => {
+    const sent = await sentToken(request)
+    const refreshToken = sent || savedToken(request, id)
+    if (!refreshToken) return reply(200, {})
+    const hubId = await familyOf(request, id)
+    if (!hubId) return reply(200, { waiting: true }, sent && setCookie(`${id}:${sent}`, YEAR))
+    try {
+      const { access_token, scope } = await renew(refreshToken)
+      // Without permission for calendars there is nothing to share. Settings can ask for it again.
+      if (allowsCalendars(scope)) await addAccount(request, hubId, { access_token, refresh_token: refreshToken }, true)
+    } catch (error) {
+      // Unless Google ended it, keep it for the next try, as Supabase soon forgets it
+      if (error.code !== 'reconnect') {
+        console.error('google-token: not handed over:', error.message)
+        return reply(502, { error: 'try_again' }, sent && setCookie(`${id}:${sent}`, YEAR))
+      }
+    }
+    return reply(200, {}, setCookie('', 0))
+  })
 }
 
 /** Sends back a new Google access token. The first call after signing in also brings the refresh token to save. */

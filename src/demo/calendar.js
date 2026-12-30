@@ -52,8 +52,8 @@ function repeats(event) {
 }
 
 /** Answers like fetch would for Google Calendar's events. */
-export function createDemoCalendar(now = new Date()) {
-  const events = new Map(demoEvents(now).map((event) => [event.id, event]));
+export function createDemoCalendar(now = new Date(), list = demoEvents(now)) {
+  const events = new Map(list.map((event) => [event.id, event]));
   const changed = new Map(); // single times of a repeating event that were changed, or null if deleted
   const all = () => [...events.values()].flatMap((event) => (event.recurrence
     ? repeats(event).flatMap((time) => (changed.has(time.id) ? changed.get(time.id) ?? [] : time))
