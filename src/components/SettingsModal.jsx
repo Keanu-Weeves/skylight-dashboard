@@ -74,7 +74,7 @@ function SettingsForm({ session, saved, look, startAt, onLook, onClose, onSaved 
     setSaving(true);
     setProblem('');
     try {
-      await saveHub({ familyName: cleanFamilyName(familyName), location: towns.typed, members, removedIds, weekStart });
+      await saveHub({ hubId: saved.hub.id, familyName: cleanFamilyName(familyName), location: towns.typed, members, removedIds, weekStart });
       onSaved();
       return;
     } catch (error) {

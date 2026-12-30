@@ -108,6 +108,7 @@ These are the columns the app uses:
 | Table         | Columns |
 | ------------- | ------- |
 | `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`, `week_starts_on`, `created_at`               |
+| `hub_accounts` | `user_id`, `hub_id`, `role`, `created_at` |
 | `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`, `created_at`                                           |
 | `tasks`       | `id`, `hub_id`, `title`, `frequency`, `repeat_days`, `due_on`, `assigned_to`, `is_completed`, `completed_at`, `created_at` |
 | `meals`       | `id`, `hub_id`, `title`, `planned_on`, `day_of_week`, `cook_id`, `ingredients`, `on_list`, `emoji`, `created_at` |
@@ -117,17 +118,18 @@ These are the columns the app uses:
 
 `is_completed` and `is_checked` should default to `false`, and `id` and `created_at` should fill themselves in.
 
-Create the first five yourself, then run these in Supabase's SQL editor, in this order. Run each one before deploying a version of the app that needs it.
+Create `hubs`, `hub_members`, `tasks`, `meals` and `groceries` yourself, then run these in Supabase's SQL editor, in this order. Run each one before deploying a version of the app that needs it.
 
 1. [`20261229000000_protect_family_data.sql`](supabase/migrations/20261229000000_protect_family_data.sql) limits each account to one hub, adds `tasks.completed_at` and creates the `save_hub` function that Settings uses.
 2. [`20261230000000_tasks_and_kitchen.sql`](supabase/migrations/20261230000000_tasks_and_kitchen.sql) adds due dates, chosen days, dated meals, the task history and favorite meals. It protects its two new tables itself.
 3. [`20261230100000_restore_list_access.sql`](supabase/migrations/20261230100000_restore_list_access.sql) makes sure a signed-in family can use its tasks, meals and groceries, and no one else's.
 4. [`20261231000000_week_start.sql`](supabase/migrations/20261231000000_week_start.sql) adds `hubs.week_starts_on` and lets `save_hub` save it.
+5. [`20270101000000_family_accounts.sql`](supabase/migrations/20270101000000_family_accounts.sql) adds `hub_accounts`, which says who belongs to each family, and makes every privacy rule use it. **Don't run the first four again after this one.** They would bring back the old rules, which only know the owner.
 
-**Turn on row level security for every table**, with policies that limit each hub to its owner. The anon key is visible to anyone who opens the app, so those policies are what keep a family's data private. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
+The last script sets the privacy rules for every table above. The anon key is visible to anyone who opens the app, so those rules are what keep a family's data private. They all ask one function, `private.my_hubs()`, and families, people and accounts can only be changed through functions like `save_hub`. **Turn on row level security for any table you add**, and give it the same rule. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
 
 ## Status
 
 HearthOS works, and I'm still finishing it. Known gaps:
 
-- Each hub belongs to one account, so a family shares a single sign-in. Separate sign-ins are next.
+- The database can hold several accounts per family, but there's no way to invite one yet, so a family still shares a single sign-in. Shared calendars and invites are next.
