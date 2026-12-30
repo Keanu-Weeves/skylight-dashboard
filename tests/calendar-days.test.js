@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import {
-  addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, findMember, formatTime, monthEvents, monthWeeks, nextEvent, timedLayout, toEvent, upcomingLabel, weekDays, rangeLabel, eventsFor,
-} from '../src/lib/calendarDays.js'
+import { addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, eventsFor, findMember, formatTime, fromWeekStart, monthEvents, monthWeeks, nextEvent, rangeLabel, timedLayout, toEvent, upcomingLabel, weekDays } from '../src/lib/calendarDays.js'
 
 const zone = (name) => { process.env.TZ = name }
 beforeEach(() => zone('America/New_York'))
@@ -188,4 +186,14 @@ test('choosing people keeps the whole family’s events, and choosing nobody sho
   assert.equal(eventsFor(events, []).length, 3)
   assert.deepEqual(eventsFor(events, ['sam']).map((e) => e.personId), ['sam', null])
   assert.equal(eventsFor(events, ['sam', 'leo']).length, 3)
+})
+
+test('weeks that start on Monday', () => {
+  const sunday = new Date(2026, 10, 1) // November 2026 begins on a Sunday
+  assert.deepEqual([dateKey(weekDays(sunday, 1)[0]), dateKey(weekDays(sunday, 1)[6])], ['2026-10-26', '2026-11-01'])
+  assert.equal(dateKey(weekDays(new Date(2026, 10, 2), 1)[0]), '2026-11-02')
+  assert.deepEqual([monthWeeks(sunday).length, monthWeeks(sunday, 1).length], [5, 6])
+  assert.deepEqual(monthWeeks(sunday, 1)[0].map((day) => day?.getDate() ?? null), [null, null, null, null, null, null, 1])
+  assert.equal(monthWeeks(sunday, 1).flat().filter(Boolean).length, 30)
+  assert.deepEqual(fromWeekStart(['S', 'M', 'T'], 1), ['M', 'T', 'S'])
 })

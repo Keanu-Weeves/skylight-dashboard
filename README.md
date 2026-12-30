@@ -4,7 +4,7 @@
 
 **The operating system for your family.** HearthOS is a shared kitchen display that shows the day at a glance and keeps everyone's events, tasks, meals and groceries in one place.
 
-I designed and built it for my own family as a homemade take on the Skylight Calendar. The live app is at [hearthos.vercel.app](https://hearthos.vercel.app) and opens with a Google sign-in.
+I designed and built it for my own family as a homemade take on the Skylight Calendar. The live app is at [hearthos.vercel.app](https://hearthos.vercel.app). [Visit the demo family](https://hearthos.vercel.app/?demo) to look around without signing in.
 
 ## What it does
 
@@ -17,16 +17,18 @@ Swipe between four screens, or use the menu:
 | **Tasks**    | A column for each person, with due dates, routines and what's been finished            |
 | **Kitchen**  | Tonight's dinner, the next six days, and a grocery list sorted by aisle                |
 
+- **Moving in is the fun part.** Setup lights a candle on the mantel for each person, in their own color, while the room behind it takes on your scene, your weather and your theme.
 - **Every screen has its own look.** Pick from six themes, each in light and dark, or let Auto go dark at sunset. The choice is saved on that device, so the kitchen display can be light while a tablet is dark.
 - **Scenes set the mood.** Choose a fireplace, a starry sky, a snowfall, a bright beach or soft moving color, or let the scene follow the time of day.
-- **It rests when you do.** After a few minutes without a touch, the screen fades to the scene. The first tap only wakes it.
+- **It rests when you do.** After a few minutes without a touch, the screen fades to the scene. The first tap only wakes it. At night it can go black, with only a dim clock, between hours you choose.
 - **The forecast is a tap away.** The next 12 hours, seven days, weather alerts, and sunrise and sunset, for towns in the United States.
 - **Google Calendar stays in charge.** Add, edit, repeat, drag and delete events here, and each change is saved straight to your primary calendar.
 - **Every event has a person.** HearthOS saves who an event is for inside the Google event, and adds their name to its title in Google Calendar. For events added elsewhere it goes by the name, so "Dentist - Sam" takes Sam's color.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
-- **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones on Sunday or on the days you choose, and monthly ones on the 1st.
+- **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones when your week starts (Sunday or Monday) or on the days you choose, and monthly ones on the 1st.
 - **Dinner fills the grocery list.** Give a meal its ingredients, and one tap adds whatever isn't on the list yet. Type "milk, apples, dish soap" and each finds its own aisle.
 - **Mistakes are easy to take back.** Deleting a task, a meal or a full cart offers an undo, and finished tasks stay in the history for two weeks.
+- **Your data is yours.** Settings downloads every task, meal and grocery item as one file.
 - **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
 
 ## Built with
@@ -34,7 +36,7 @@ Swipe between four screens, or use the menu:
 - **React** and **Vite** for the app
 - **Supabase** for sign-in, the database and live updates
 - **Google Calendar API** for events
-- **National Weather Service API** for forecasts and alerts, and **Open-Meteo** to find a town by name
+- **National Weather Service API** for forecasts and alerts, and the **US Census Bureau's** place list to find a town by name
 - **Framer Motion** for swiping between screens
 
 ## Run it yourself
@@ -70,7 +72,9 @@ You need Node 22.12 or newer, a Supabase project and a Google Cloud project.
 
 With `npm run dev`, calendar access lasts one hour because the server function isn't running.
 
-The first time you sign in, HearthOS asks for your family name, location and members.
+The first time you sign in, a short setup asks for your family's name, who lives there, your town and the look you want.
+
+The demo at `/?demo` needs neither Supabase nor Google. It keeps its made-up family in memory (`src/demo`), so nothing anyone does there is saved.
 
 ### Deploy it
 
@@ -88,7 +92,7 @@ Never add `VITE_` to the Google names or to `ALERT_URL`. Vite puts anything with
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server functions, crash recovery, the database scripts, when tasks reset and come due, how meals and groceries are sorted, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
+Run the tests with `npm test`. They cover the server functions, crash recovery, the database scripts, when tasks reset and come due, how meals and groceries are sorted, where calendar events are placed, how towns are found, the demo family, the data download, what is sent to Google Calendar, and whether text is readable in every theme.
 
 ### Know when something breaks
 
@@ -102,7 +106,7 @@ These are the columns the app uses:
 
 | Table         | Columns |
 | ------------- | ------- |
-| `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`, `created_at`                                 |
+| `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`, `week_starts_on`, `created_at`               |
 | `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`, `created_at`                                           |
 | `tasks`       | `id`, `hub_id`, `title`, `frequency`, `repeat_days`, `due_on`, `assigned_to`, `is_completed`, `completed_at`, `created_at` |
 | `meals`       | `id`, `hub_id`, `title`, `planned_on`, `day_of_week`, `cook_id`, `ingredients`, `on_list`, `emoji`, `created_at` |
@@ -116,6 +120,8 @@ Create the first five yourself, then run these in Supabase's SQL editor, in this
 
 1. [`20261229000000_protect_family_data.sql`](supabase/migrations/20261229000000_protect_family_data.sql) limits each account to one hub, adds `tasks.completed_at` and creates the `save_hub` function that Settings uses.
 2. [`20261230000000_tasks_and_kitchen.sql`](supabase/migrations/20261230000000_tasks_and_kitchen.sql) adds due dates, chosen days, dated meals, the task history and favorite meals. It protects its two new tables itself.
+3. [`20261230100000_restore_list_access.sql`](supabase/migrations/20261230100000_restore_list_access.sql) makes sure a signed-in family can use its tasks, meals and groceries, and no one else's.
+4. [`20261231000000_week_start.sql`](supabase/migrations/20261231000000_week_start.sql) adds `hubs.week_starts_on` and lets `save_hub` save it.
 
 **Turn on row level security for every table**, with policies that limit each hub to its owner. The anon key is visible to anyone who opens the app, so those policies are what keep a family's data private. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
 
@@ -123,6 +129,4 @@ Create the first five yourself, then run these in Supabase's SQL editor, in this
 
 HearthOS works, and I'm still finishing it. Known gaps:
 
-- Each hub belongs to one account, so a family shares a single sign-in.
-
-Next up is a demo mode, so people can try it without signing in.
+- Each hub belongs to one account, so a family shares a single sign-in. Separate sign-ins are next.

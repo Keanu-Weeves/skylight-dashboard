@@ -1,6 +1,7 @@
-import { WeatherError, choosePlace, placeQueries, toWeather } from '../lib/weather';
+import { placeSearches, saysWhere } from '../lib/places';
+import { WeatherError, toWeather } from '../lib/weather';
+import { searchPlaces } from './placeService';
 
-const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const POINT_URL = 'https://api.weather.gov/points';
 const ALERTS_URL = 'https://api.weather.gov/alerts/active';
 
@@ -10,21 +11,27 @@ async function get(url) {
   return response.json();
 }
 
-const places = new Map(); // so each refresh doesn't look the town up again
+// Where each town is, so refreshes don't look it up again and the forecast doesn't depend on the search staying up
+const PLACES_KEY = 'hearthos-place';
+let known = null; // { location, place }
+const savedPlace = () => { try { return JSON.parse(localStorage.getItem(PLACES_KEY)); } catch { return null; } };
+
 async function findPlace(location) {
-  if (places.has(location)) return places.get(location);
-  const queries = placeQueries(location);
-  if (queries.length === 0) throw new WeatherError('no-place');
-  for (const query of queries) {
-    const { results } = await get(`${SEARCH_URL}?${new URLSearchParams({ ...query, count: 10 })}`);
-    const place = choosePlace(results);
-    if (place) {
-      places.set(location, place);
-      return place;
-    }
-  }
-  throw new WeatherError('not-found');
+  known ??= savedPlace();
+  if (known?.location === location && Number.isFinite(known.place?.latitude) && Number.isFinite(known.place?.longitude)) return known.place;
+  if (placeSearches(location).length === 0) throw new WeatherError('no-place');
+  // Guessing between towns with the same name could show the wrong one's alerts
+  const [place] = saysWhere(location) ? await searchPlaces(location) : [];
+  if (!place) throw new WeatherError('not-found');
+  known = { location, place };
+  try { localStorage.setItem(PLACES_KEY, JSON.stringify(known)); } catch { /* looked up again next time */ }
+  return place;
 }
+
+const nearest = (point) => {
+  const { city, state } = point.relativeLocation?.properties ?? {};
+  return city && state ? `${city}, ${state}` : null;
+};
 
 /** The forecast for a town or zip code, from the National Weather Service. `alerts` is null if only they couldn't be checked. */
 export async function fetchWeather(location) {
@@ -39,7 +46,7 @@ export async function fetchWeather(location) {
     optional(get(`${ALERTS_URL}?point=${at}`)),
   ]);
   const weather = toWeather({
-    place: name,
+    place: name ?? nearest(point) ?? location, // a zip code has no name of its own
     point,
     daily: daily.properties?.periods,
     hourly: hourly.properties?.periods,

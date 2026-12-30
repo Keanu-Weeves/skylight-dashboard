@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { dateKey, formatTime, monthEvents, monthWeeks } from '../lib/calendarDays';
+import { dateKey, formatTime, fromWeekStart, monthEvents, monthWeeks } from '../lib/calendarDays';
 import { toneStyle } from '../lib/look';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -7,10 +7,10 @@ const CELL_SPACE = 3.2; // rem: the padding, day number and gap in each square, 
 const PILL_SPACE = 1.75; // rem: each event and the gap below it
 
 /** The whole month at once. Days with more events than fit say how many are left. */
-export default function MonthGrid({ date, events, now, onSelect, onOpenDay }) {
+export default function MonthGrid({ weekStart, date, events, now, onSelect, onOpenDay }) {
   const bodyRef = useRef(null);
   const [bodyHeight, setBodyHeight] = useState(0); // rem
-  const weeks = monthWeeks(date);
+  const weeks = monthWeeks(date, weekStart);
   const fits = Math.max(1, Math.floor((bodyHeight / weeks.length - CELL_SPACE) / PILL_SPACE));
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function MonthGrid({ date, events, now, onSelect, onOpenDay }) {
 
   return (
     <div className="month-grid-container">
-      <div className="month-header-row">{DAY_NAMES.map((d) => <div key={d} className="month-header-cell">{d}</div>)}</div>
+      <div className="month-header-row">{fromWeekStart(DAY_NAMES, weekStart).map((d) => <div key={d} className="month-header-cell">{d}</div>)}</div>
       <div className="month-grid-body" ref={bodyRef} style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
         {weeks.flatMap((week, row) => week.map((day, column) => (
           day ? renderDay(day) : <div key={`empty-${row}-${column}`} className="month-day empty"></div>

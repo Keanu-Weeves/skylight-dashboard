@@ -16,7 +16,7 @@ export default function MealForm({ day, meal, members, lists, onDelete, onAnothe
     editedIngredients: false,
   }));
   const [ids] = useState(() => ({ meal: newId(), favorite: newId() }));
-  const { problem, saving, save, clear } = useSave();
+  const { problem, saving, save, clear } = useSave(lists.whyNotSaved);
   const isFavorite = form.favorite ?? Boolean(favoriteNamed(form.title));
   const change = (values) => { setForm((was) => ({ ...was, ...values })); clear(); };
 

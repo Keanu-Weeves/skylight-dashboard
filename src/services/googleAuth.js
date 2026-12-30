@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isDemo, leaveDemo } from '../demo/mode';
 import { supabase } from '../supabaseClient';
 
 const ENDPOINT = '/api/google-token';
@@ -18,6 +19,7 @@ export function signInWithGoogle() {
 }
 
 export async function signOut() {
+  if (isDemo) return leaveDemo();
   // Still sign out if this fails. The saved access only works for the account it belongs to.
   await fetch(ENDPOINT, { method: 'DELETE', signal: AbortSignal.timeout(5000) }).catch(() => {});
   return supabase.auth.signOut();
@@ -49,7 +51,7 @@ export function useGoogleToken(session) {
   const refreshToken = session?.provider_refresh_token;
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || isDemo) return;
     let active = true;
     let busy = false;
     let renewAt = 0;

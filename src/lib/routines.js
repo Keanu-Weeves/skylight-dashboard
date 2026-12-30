@@ -43,10 +43,10 @@ export function dayFromKey(key) {
 /** A day in words, such as formatDay(day, { weekday: 'long' }). */
 export const formatDay = (day, options) => new Date(day).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 
-// When the day, week or month containing this day began. Weeks start on Sunday, like the calendar.
+// When the day, week or month containing this day began. Weeks start on Sunday (0) or Monday (1), like the calendar.
 const PERIOD_START = {
   daily: (day) => day,
-  weekly: (day) => addToDay(day, -weekdayOf(day)),
+  weekly: (day, weekStart) => addToDay(day, -((weekdayOf(day) - weekStart + 7) % 7)),
   monthly: (day) => Date.UTC(new Date(day).getUTCFullYear(), new Date(day).getUTCMonth(), 1),
 };
 
@@ -63,7 +63,7 @@ const lastChosen = (days, today) => {
 };
 
 /** Whether a task counts as done now. Routines only count if they were checked off since they last came due. */
-export function isDone(task, now, timeZone) {
+export function isDone(task, now, timeZone, weekStart = 0) {
   if (!task.is_completed) return false;
   const completedAt = new Date(task.completed_at ?? NaN);
   if (!PERIOD_START[task.frequency] || Number.isNaN(completedAt.getTime())) return true;
@@ -71,7 +71,7 @@ export function isDone(task, now, timeZone) {
   const doneOn = homeDay(completedAt, timeZone);
   const days = chosenDays(task);
   if (days) return doneOn >= lastChosen(days, today);
-  return PERIOD_START[task.frequency](doneOn) === PERIOD_START[task.frequency](today);
+  return PERIOD_START[task.frequency](doneOn, weekStart) === PERIOD_START[task.frequency](today, weekStart);
 }
 
 const REPEAT_LABELS = { daily: 'Every day', weekly: 'Every week', monthly: 'Every month' };
@@ -97,9 +97,9 @@ function dateLabel(day, today) {
 }
 
 /** Everything the board shows about a task. `later` means it isn't due yet, so it doesn't count as left to do. */
-export function taskState(task, now, timeZone) {
+export function taskState(task, now, timeZone, weekStart = 0) {
   const today = homeDay(now, timeZone);
-  const done = isDone(task, now, timeZone);
+  const done = isDone(task, now, timeZone, weekStart);
   const due = dayFromKey(task.due_on);
   const days = chosenDays(task);
   if (days) {
@@ -114,10 +114,10 @@ export function taskState(task, now, timeZone) {
 }
 
 /** The tasks for the board, in order: overdue, due today, any time, then later. Checking one off doesn't move it. */
-export function boardTasks(tasks, now, timeZone) {
+export function boardTasks(tasks, now, timeZone, weekStart = 0) {
   const today = homeDay(now, timeZone);
   const place = (task) => {
-    const { late, later, label } = taskState({ ...task, is_completed: false }, now, timeZone);
+    const { late, later, label } = taskState({ ...task, is_completed: false }, now, timeZone, weekStart);
     if (late) return 0;
     if (later) return 3;
     return label ? 1 : 2;
@@ -136,8 +136,8 @@ export function boardTasks(tasks, now, timeZone) {
 }
 
 /** How many tasks still need doing today. */
-export const tasksLeft = (tasks, now, timeZone) => tasks.filter((task) => {
-  const { done, later } = taskState(task, now, timeZone);
+export const tasksLeft = (tasks, now, timeZone, weekStart = 0) => tasks.filter((task) => {
+  const { done, later } = taskState(task, now, timeZone, weekStart);
   return !done && !later;
 }).length;
 
@@ -149,7 +149,7 @@ export function taskProblem(form) {
 }
 
 /** The columns to save. `before` is the task being edited, if there is one. */
-export function taskFromForm(form, before, now, timeZone) {
+export function taskFromForm(form, before, now, timeZone, weekStart = 0) {
   let days = chosenDays(form);
   const frequency = days?.length === 7 ? 'daily' : form.frequency;
   if (frequency === 'daily') days = null;
@@ -162,6 +162,6 @@ export function taskFromForm(form, before, now, timeZone) {
   }
   const row = { title: form.title.trim(), frequency, repeat_days: days, due_on: due, assigned_to: form.assigned_to ?? null };
   // A routine that's due again still says when it was last checked, which would make a one-off finished already
-  if (frequency === 'one-off' && before?.is_completed && !isDone(before, now, timeZone)) Object.assign(row, { is_completed: false, completed_at: null });
+  if (frequency === 'one-off' && before?.is_completed && !isDone(before, now, timeZone, weekStart)) Object.assign(row, { is_completed: false, completed_at: null });
   return row;
 }

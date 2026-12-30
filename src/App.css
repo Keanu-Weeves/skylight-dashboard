@@ -32,6 +32,9 @@
 .menu-end { margin-top: auto; }
 
 /* --- MESSAGES --- */
+.demo-note { flex: none; align-self: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 0.9rem; margin: 0.6rem 1rem 0; color: var(--muted); text-align: center; }
+.demo-note button { min-height: 2.75rem; color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; }
+
 .reconnect-btn {
   flex: none;
   align-self: center;

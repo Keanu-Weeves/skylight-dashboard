@@ -16,7 +16,7 @@ function greeting(hour) {
 }
 
 /** Home: the scene and clock, with today or the forecast beside them. Asleep, only the scene stays. */
-export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, disconnected, hubMembers, googleToken, onSleep, onNavigate, onEventsChanged }) {
+export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, night, disconnected, hubMembers, googleToken, onSleep, onNavigate, onEventsChanged }) {
   const [showForecast, setShowForecast] = useState(false);
   const [openEvent, setOpenEvent] = useState(null);
   const lists = useToday(hubData?.id);
@@ -48,10 +48,17 @@ export default function GlanceView({ currentTime, forecast, weatherProblem, time
   const hello = `${greeting(currentTime.getHours())}, ${hubData?.family_name || 'Our'} family`;
   const upcomingLine = upcoming && (upcoming.start <= currentTime ? `Now: ${upcoming.title}` : `Next: ${upcoming.title}, ${upcomingLabel(upcoming, currentTime)}`);
   const sceneOnly = asleep && look.asleep === 'scene' && look.scene !== 'none'; // with no scene, that would be a blank screen
+  const dimmed = asleep && night;
 
   return (
     <div className={`glance ${asleep ? 'asleep' : ''} ${sceneOnly ? 'scene-only' : ''}`}>
-      <Scene id={look.scene} now={currentTime}>
+      {dimmed && (
+        <div className="night-clock">
+          <p>{clock}<small>{half}</small></p>
+          {disconnected && <p className="night-note">Calendar disconnected. Tap to wake.</p>}
+        </div>
+      )}
+      <Scene id={dimmed ? 'none' : look.scene} now={currentTime}>
         <div className="glance-top">
           <p className="glance-date">{date}</p>
           <button
@@ -78,7 +85,7 @@ export default function GlanceView({ currentTime, forecast, weatherProblem, time
       <section ref={panelRef} className="glance-panel" aria-label={showForecast ? 'Weather' : 'Today and tomorrow'}>
         {showForecast
           ? <Forecast forecast={forecast} problem={weatherProblem} onClose={closeForecast} />
-          : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} timeZone={timeZone} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
+          : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} timeZone={timeZone} weekStart={hubData?.week_starts_on} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
       </section>
       {openEvent && <EventDialog event={openEvent} members={hubMembers} token={googleToken} onClose={() => setOpenEvent(null)} onSaved={() => { setOpenEvent(null); onEventsChanged(); }} />}
     </div>

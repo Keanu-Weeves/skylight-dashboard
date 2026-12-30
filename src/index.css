@@ -19,6 +19,16 @@
   --scene-button: rgba(0, 0, 0, 0.45);
   --scene-button-light: rgba(255, 255, 255, 0.6);
 
+  /* The candles in guided setup */
+  --flame: radial-gradient(ellipse at 50% 78%, #fffbe8 0 18%, #ffd27a 42%, #f08a3c 74%, transparent 76%);
+  --wick: #3a2a20;
+  --wax-shine: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.22) 32%, transparent 60%, rgba(0, 0, 0, 0.3));
+  --mantel: linear-gradient(#7a5638, #4b321f 55%, #2c1c11);
+
+  /* Night hours */
+  --night: #000000;
+  --on-night: #6b4a35;
+
   /* Everything is sized in rem, so it all grows together on a large wall display */
   font-size: clamp(16px, 0.5vw + 10px, 24px);
 }

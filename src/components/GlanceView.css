@@ -95,6 +95,13 @@
 .glance-top > *, .glance-bottom > div, .scene-shade { transition: opacity 0.9s; }
 .scene-only .glance-top > *, .scene-only .glance-bottom > div, .scene-only .scene-shade { opacity: 0; }
 
+/* Night hours: black, with a clock dim enough to sleep beside */
+.night-clock { position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 1rem; background: var(--night); color: var(--on-night); }
+.night-clock p { font-weight: 200; font-size: clamp(4.5rem, 14vw, 18rem); line-height: 1; letter-spacing: -0.055em; white-space: nowrap; animation: night-wander 11min ease-in-out infinite; }
+.night-clock small { font-size: 0.24em; font-weight: 300; letter-spacing: 0; margin-left: 0.35em; }
+.night-clock .night-note { font-size: 1.1rem; font-weight: 400; letter-spacing: 0; }
+@keyframes night-wander { 25% { transform: translate(6vw, 9vh); } 50% { transform: translate(-5vw, 5vh); } 75% { transform: translate(-3vw, -10vh); } }
+
 /* --- TODAY AND TOMORROW --- */
 .glance-panel h2 { margin-bottom: 0.6rem; }
 .glance-panel h2:not(:first-child) { margin-top: 1.8rem; }
@@ -138,6 +145,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .soft-scene i, .asleep .glance-top, .asleep .glance-bottom { animation: none; }
+  .soft-scene i, .asleep .glance-top, .asleep .glance-bottom, .night-clock p { animation: none; }
   .glance-wake:not(.stays) { animation: hint-out 5s step-end forwards !important; animation-duration: 5s !important; }
 }

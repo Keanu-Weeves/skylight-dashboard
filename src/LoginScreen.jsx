@@ -1,49 +1,48 @@
+import { useEffect, useState } from 'react';
+import { enterDemo } from './demo/mode';
 import { signInWithGoogle } from './services/googleAuth';
+import { signInFailed } from './supabaseClient';
+import Scene from './components/Scene';
+import './components/GlanceView.css';
 import './LoginScreen.css';
 
-export default function LoginScreen() {
+/** The front door. */
+export default function LoginScreen({ now }) {
+  const [problem, setProblem] = useState(signInFailed ? "Google didn't finish signing you in. Try again when you're ready." : '');
+  const [leaving, setLeaving] = useState(false);
 
-    const handleGoogleLogin = async () => {
-        const { error } = await signInWithGoogle();
+  // Coming back from Google with the Back button can restore this page as it was left
+  useEffect(() => {
+    const back = () => setLeaving(false);
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
 
-        if (error) console.error("Error logging in:", error.message);
-    };
+  const handleGoogleLogin = async () => {
+    setLeaving(true);
+    setProblem('');
+    const { error } = await signInWithGoogle().catch((thrown) => ({ error: thrown }));
+    if (!error) return; // the browser is on its way to Google
+    console.error('Error signing in:', error);
+    setProblem("Google sign-in didn't open. Check your connection and try again.");
+    setLeaving(false);
+  };
 
-    const backgroundVideo = "/videos/hearth.mp4";
-
-    return (
-        <div className="login-container">
-            <video
-            className="login-background-video"
-            autoPlay
-            loop
-            muted
-            playsInline
-            >
-                <source src={backgroundVideo} type="video/mp4" />
-            </video>
-            <div className="login-overlay"></div>
-            {/**Glassmorph card */}
-            <div className="login-glass-card">
-                <div className="brand-header">
-                    <h1 className="brand-title">HearthOS</h1>
-                    <p className="brand-subtitle">
-                        Welcome to HearthOS<br />
-                        <i>The operating system for your family</i>
-                    </p>
-                </div>
-                <div className="login-actions">
-                    <button className="google-auth-btn" onClick={handleGoogleLogin}>
-                        <svg className="google-icon" viewBox="0 0 24 24">
-                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                        </svg>
-                        Sign in with Google
-                    </button>
-                </div>
-            </div>
+  return (
+    <main className="login">
+      <Scene id="hearth" now={now}>
+        <p className="login-brand"><img src="/logo.svg" alt="" />HearthOS</p>
+        <div className="login-door">
+          <h1>Gather your family’s day in one warm place.</h1>
+          <p>Your calendar, tasks, dinners and groceries, beside a fire that never goes out.</p>
+          <div className="login-actions">
+            <button className="login-google" disabled={leaving} onClick={handleGoogleLogin}><img src="/google.svg" alt="" />{leaving ? 'Opening Google…' : 'Sign in with Google'}</button>
+            <button className="login-demo" onClick={enterDemo}>Look around first</button>
+          </div>
+          {problem && <p className="login-problem" role="alert">{problem}</p>}
+          <p className="login-note">Signing in also connects your Google Calendar.</p>
         </div>
-    );
+      </Scene>
+    </main>
+  );
 }

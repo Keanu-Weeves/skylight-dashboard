@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fromWeekStart } from '../lib/calendarDays';
 import { WEEKDAYS, taskFromForm, taskProblem } from '../lib/routines';
 import { newId } from '../lib/newId';
 import { useSave } from '../lib/useSave';
@@ -9,7 +10,7 @@ const FREQUENCIES = [['one-off', 'Once'], ['daily', 'Daily'], ['weekly', 'Weekly
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Adds a task for `personId`, or changes `task`. */
-export default function TaskForm({ task, personId, members, now, timeZone, lists, onDelete, onClose }) {
+export default function TaskForm({ task, personId, members, now, timeZone, weekStart, lists, onDelete, onClose }) {
   const [form, setForm] = useState(() => ({
     title: task?.title ?? '',
     frequency: task?.frequency ?? 'one-off',
@@ -18,7 +19,7 @@ export default function TaskForm({ task, personId, members, now, timeZone, lists
     assigned_to: task ? task.assigned_to ?? null : personId,
   }));
   const [id] = useState(newId);
-  const { problem, saving, save, clear } = useSave();
+  const { problem, saving, save, clear } = useSave(lists.whyNotSaved);
   const change = (values) => { setForm((was) => ({ ...was, ...values })); clear(); };
   const toggleDay = (day) => {
     setForm((was) => ({ ...was, repeat_days: was.repeat_days.includes(day) ? was.repeat_days.filter((d) => d !== day) : [...was.repeat_days, day] }));
@@ -28,7 +29,7 @@ export default function TaskForm({ task, personId, members, now, timeZone, lists
   const handleSubmit = (e) => {
     e.preventDefault();
     save(taskProblem(form), async () => {
-      const row = taskFromForm(form, task, now, timeZone);
+      const row = taskFromForm(form, task, now, timeZone, weekStart);
       const saved = await (task ? lists.change('tasks', [task], row) : lists.add('tasks', [{ id, is_completed: false, ...row }]));
       if (saved) onClose();
       return saved;
@@ -54,7 +55,7 @@ export default function TaskForm({ task, personId, members, now, timeZone, lists
           <fieldset>
             <legend className="field-label">On these days</legend>
             <div className="day-picker">
-              {WEEKDAYS.map((day, i) => <button type="button" key={day} aria-label={DAY_NAMES[i]} aria-pressed={form.repeat_days.includes(i)} onClick={() => toggleDay(i)}>{day}</button>)}
+              {fromWeekStart([0, 1, 2, 3, 4, 5, 6], weekStart).map((i) => <button type="button" key={i} aria-label={DAY_NAMES[i]} aria-pressed={form.repeat_days.includes(i)} onClick={() => toggleDay(i)}>{WEEKDAYS[i]}</button>)}
             </div>
             <p className="hint">{form.repeat_days.length ? 'It comes back on each of these days.' : 'With none chosen, any day of the week will do.'}</p>
           </fieldset>

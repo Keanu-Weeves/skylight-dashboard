@@ -7,13 +7,14 @@ import TaskForm from './TaskForm';
 import TaskHistory from './TaskHistory';
 
 /** Tasks, with a column for each person and one for anyone. */
-export default function TaskBoard({ lists, hubId, members, now, timeZone, say }) {
+export default function TaskBoard({ lists, hubId, members, now, timeZone, weekStart, say }) {
   const [form, setForm] = useState(null); // { task } to change one, or { personId } to add one
   const [showHistory, setShowHistory] = useState(false);
 
-  const board = boardTasks(lists.tasks, now, timeZone);
-  const left = tasksLeft(board, now, timeZone);
-  const ready = lists.status !== 'loading';
+  const board = boardTasks(lists.tasks, now, timeZone, weekStart);
+  const left = tasksLeft(board, now, timeZone, weekStart);
+  const ready = lists.loaded.tasks;
+  const waiting = lists.status === 'failed' ? "Couldn't load" : 'Loading…';
 
   const toggle = (task, done) => say(lists.change('tasks', [task], {
     is_completed: !done,
@@ -30,7 +31,7 @@ export default function TaskBoard({ lists, hubId, members, now, timeZone, say })
     const known = (task) => members.some((m) => m.id === task.assigned_to);
     const mine = board
       .filter((task) => (member ? task.assigned_to === id : !known(task)))
-      .map((task) => ({ task, ...taskState(task, now, timeZone) }));
+      .map((task) => ({ task, ...taskState(task, now, timeZone, weekStart) }));
     const due = mine.filter(({ later }) => !later);
     const done = due.filter((item) => item.done).length;
     const mark = member ? `var(--person-${member.tone}-mark)` : 'var(--accent)';
@@ -41,7 +42,7 @@ export default function TaskBoard({ lists, hubId, members, now, timeZone, say })
           <span className="ring" style={{ '--part': `${due.length ? (done / due.length) * 100 : 0}%` }}><Face person={member} /></span>
           <div>
             <h2>{name}</h2>
-            <p>{!ready ? 'Loading…' : due.length ? `${done} of ${due.length}` : 'Nothing today'}</p>
+            <p>{!ready ? waiting : due.length ? `${done} of ${due.length}` : 'Nothing today'}</p>
           </div>
           <button className="round" aria-label={`Add a task for ${member ? name : 'anyone'}`} onClick={() => setForm({ personId: id })}><Icon name="plus" /></button>
         </header>
@@ -61,7 +62,7 @@ export default function TaskBoard({ lists, hubId, members, now, timeZone, say })
         <button className="solid" onClick={() => setForm({ personId: null })}>Add a task</button>
       </header>
       <div className="task-columns">{[...members, null].map(column)}</div>
-      {form && <TaskForm {...form} members={members} now={now} timeZone={timeZone} lists={lists} onDelete={remove} onClose={() => setForm(null)} />}
+      {form && <TaskForm {...form} members={members} now={now} timeZone={timeZone} weekStart={weekStart} lists={lists} onDelete={remove} onClose={() => setForm(null)} />}
       {showHistory && <TaskHistory hubId={hubId} tasks={lists.tasks} members={members} now={now} timeZone={timeZone} onPutBack={(task) => toggle(task, true)} onClose={() => setShowHistory(false)} />}
     </>
   );

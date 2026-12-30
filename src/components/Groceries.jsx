@@ -11,7 +11,7 @@ export default function Groceries({ lists, say }) {
   const [editing, setEditing] = useState(null);
   const { aisles, cart } = groceriesByAisle(lists.groceries);
   const left = lists.groceries.length - cart.length;
-  const ready = lists.status !== 'loading';
+  const ready = lists.loaded.groceries;
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -50,7 +50,7 @@ export default function Groceries({ lists, say }) {
 
   return (
     <section className="shop" aria-label="Groceries">
-      <header><h2>Groceries</h2><p>{!ready ? 'Loading…' : left ? `${left} to buy` : 'Nothing to buy'}</p></header>
+      <header><h2>Groceries</h2><p>{!ready ? (lists.status === 'failed' ? "Couldn't load" : 'Loading…') : left ? `${left} to buy` : 'Nothing to buy'}</p></header>
       <form className="quick-add" onSubmit={handleAdd}>
         <input type="text" className="input" aria-label="Add groceries" placeholder="Add milk, apples, dish soap" autoComplete="off" enterKeyHint="done" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="round" aria-label="Add to the list"><Icon name="plus" /></button>
@@ -73,7 +73,7 @@ export default function Groceries({ lists, say }) {
 
 function GroceryForm({ item, lists, onDelete, onClose }) {
   const [form, setForm] = useState({ item_name: item.item_name, category: item.category || 'Other' });
-  const { problem, saving, save, clear } = useSave();
+  const { problem, saving, save, clear } = useSave(lists.whyNotSaved);
   const change = (values) => { setForm((was) => ({ ...was, ...values })); clear(); };
 
   const handleSubmit = (e) => {

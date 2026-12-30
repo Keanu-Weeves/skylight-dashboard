@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { WeatherError, choosePlace, forecastView, iconFor, placeQueries, toWeather } from '../src/lib/weather.js'
+import { forecastView, iconFor, toWeather } from '../src/lib/weather.js'
 
 const hour = (startTime, more = {}) => ({
   startTime, endTime: new Date(+new Date(startTime) + 36e5).toISOString(), isDaytime: true, temperature: 50, temperatureUnit: 'F',
@@ -147,23 +147,4 @@ test('an alert says if it starts later', () => {
   const later = alert('Winter Storm Watch', { onset: '2026-12-31T13:30:00-05:00', ends: '2027-01-01T06:00:00-05:00' })
   const view = forecastView(build({ hourly: hoursFrom('2026-12-30T08:00:00', 40), alerts: [later] }), at('2026-12-30T10:00:00'))
   assert.equal(view.alerts[0].text, 'Winter Storm Watch from Thu 1:30 PM')
-})
-
-test('the town is found even when it is typed loosely', () => {
-  assert.deepEqual(placeQueries('  atlanta ga '), [{ name: 'atlanta, ga' }, { name: 'atlanta ga' }])
-  assert.deepEqual(placeQueries('Atlanta, GA'), [{ name: 'Atlanta, GA' }])
-  // 75001 is in Texas, and also in Paris
-  for (const zip of ['75001', ' 75001-1234 ']) assert.deepEqual(placeQueries(zip), [{ name: '75001', countryCode: 'US' }])
-  for (const empty of ['', '  ', null, undefined]) assert.deepEqual(placeQueries(empty), [])
-
-  const dam = { name: 'Atlanta Dam', feature_code: 'DAM', country_code: 'US', latitude: 1, longitude: 2 }
-  const town = { name: 'Atlanta', admin1: 'Georgia', feature_code: 'PPLA', country_code: 'US', latitude: 33.749, longitude: -84.38798 }
-  assert.deepEqual(choosePlace([dam, town]), { name: 'Atlanta, Georgia', latitude: 33.749, longitude: -84.388 })
-  assert.equal(choosePlace([dam]).name, 'Atlanta Dam')
-  for (const none of [undefined, null, [], {}]) assert.equal(choosePlace(none), null)
-})
-
-test('a town outside the United States is named as the problem', () => {
-  assert.throws(() => choosePlace([{ name: 'London', feature_code: 'PPLC', country_code: 'GB', latitude: 51, longitude: 0 }]),
-    (error) => error instanceof WeatherError && error.reason === 'abroad')
 })

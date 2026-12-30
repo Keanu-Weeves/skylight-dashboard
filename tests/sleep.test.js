@@ -74,3 +74,20 @@ test('the button that starts sleep does not wake it with the same tap', () => {
   sleeper.sleep()
   assert.deepEqual(changes, [true])
 })
+
+test('a screen that never sleeps wakes when night hours end', () => {
+  after(1, 1) // night
+  after(480, 1)
+  after(0, 0) // morning
+  assert.deepEqual(changes, [true, false])
+  // But one put to sleep by hand stays asleep
+  sleeper.sleep()
+  after(60, 0)
+  assert.deepEqual(changes, [true, false, true])
+})
+
+test('a screen that sleeps anyway stays asleep when night hours end', () => {
+  after(1, 1)
+  after(480, 5)
+  assert.deepEqual(changes, [true])
+})

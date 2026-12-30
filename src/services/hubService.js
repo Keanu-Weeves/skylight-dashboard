@@ -24,12 +24,13 @@ export async function fetchHub(userId) {
 }
 
 /** Saves the hub and its members in one step: either everything is saved or nothing is. Throws if it wasn't. */
-export async function saveHub({ familyName, location, members, removedIds }) {
-  const { error } = await supabase.rpc('save_hub', {
+export async function saveHub({ familyName, location, members, removedIds, weekStart }) {
+  const { error, status } = await supabase.rpc('save_hub', {
     p_family_name: familyName,
     p_weather_location: location,
     p_members: members.map(({ id, name, tone, avatar, is_new }) => ({ id, name, color: PERSON_COLORS[tone].color, avatar, is_new: Boolean(is_new) })),
     p_removed_ids: removedIds,
+    p_week_starts_on: weekStart,
   });
-  if (error) throw error;
+  if (error) throw Object.assign(error, { status }); // for saying why, in saveFailure
 }

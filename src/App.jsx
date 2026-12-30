@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
+import { isDemo, leaveDemo } from './demo/mode';
 import { fetchHomeEvents } from './services/calendarService';
 import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
 import { fetchHub } from './services/hubService';
@@ -8,13 +9,14 @@ import { setReportScreen } from './services/crashReport';
 import { useWeather } from './services/useWeather';
 import { useSleep } from './lib/useSleep';
 import { forecastView } from './lib/weather';
-import { isDark } from './lib/look';
+import { isDark, isNight } from './lib/look';
 import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStorage';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import LoginScreen from './LoginScreen';
 import ConnectionProblem from './components/ConnectionProblem';
 import CrashGuard from './components/CrashGuard';
 import SettingsModal from './components/SettingsModal';
+import Setup from './components/Setup';
 import GlanceView from './components/GlanceView';
 import GridView from './components/GridView';
 import LookPanel from './components/LookPanel';
@@ -31,9 +33,9 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [authFailure, setAuthFailure] = useState(null); // a new object each time the sign-in can't be checked
-  const [hubState, setHubState] = useState({}); // { userId, status: 'ready' | 'setup' | 'unreachable', hub, members }
+  const [hubState, setHubState] = useState({}); // { userId, status: 'ready' | 'setup' | 'unreachable', hub, members, stale }. `stale` is a new object each time a reload fails.
   const [attempt, setAttempt] = useState(0); // going up tries to connect again
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(null); // the section it opens at
   const [upcomingEvents, setUpcomingEvents] = useState(null); // null until they load
   const [eventChanges, setEventChanges] = useState(0); // going up loads Home's events again
   const reloadEvents = () => setEventChanges((n) => n + 1);
@@ -44,6 +46,7 @@ export default function App() {
   const hubStatus = hubState.userId === userId ? hubState.status : undefined;
   const hubData = hubStatus === 'ready' ? hubState.hub : null;
   const hubMembers = hubStatus === 'ready' ? hubState.members : NO_MEMBERS;
+  const stale = hubState.userId === userId ? hubState.stale : null;
   const connectionFailure = session ? (hubStatus === 'unreachable' ? hubState : null) : authFailure;
 
   // --- DASHBOARD NAVIGATION STATE ---
@@ -65,9 +68,10 @@ export default function App() {
   const dark = isDark(look, currentTime, sun, sun?.timeZone);
   useLayoutEffect(() => applyLook(look.theme, dark), [look.theme, dark]);
 
-  useEffect(() => saveLook(look), [look]);
+  // The demo is a visit, so it leaves this screen's own look alone
+  useEffect(() => { if (!isDemo) saveLook(look); }, [look]);
   useEffect(() => {
-    if (weather?.sunrise != null) saveSun({ sunrise: weather.sunrise, sunset: weather.sunset, timeZone: weather.timeZone });
+    if (weather?.sunrise != null && !isDemo) saveSun({ sunrise: weather.sunrise, sunset: weather.sunset, timeZone: weather.timeZone });
   }, [weather]);
   const changeLook = (change) => setLook((was) => ({ ...was, ...change }));
 
@@ -78,10 +82,11 @@ export default function App() {
     setCurrentIndex(targetIndex);
   };
 
-  const [asleep, sleepNow] = useSleep(look.sleep, hubStatus === 'ready' && !connectionFailure, () => {
+  const night = isNight(look, currentTime, sun?.timeZone);
+  const [asleep, sleepNow] = useSleep(night ? 1 : look.sleep, hubStatus === 'ready' && !connectionFailure, () => {
     handleNavigate('home');
     setShowLook(false);
-    setShowSettings(false);
+    setShowSettings(null);
   });
 
   // Listen for sign-ins / sign-outs
@@ -114,8 +119,8 @@ export default function App() {
       },
       (error) => {
         console.error('Failed to load the hub:', error);
-        // Whatever is already on screen stays there
-        if (active) setHubState((was) => (was.userId === userId && was.status && was.status !== 'unreachable' ? was : { userId, status: 'unreachable' }));
+        // Whatever is already on screen stays there while it tries again
+        if (active) setHubState((was) => (was.userId === userId && was.status && was.status !== 'unreachable' ? { ...was, stale: {} } : { userId, status: 'unreachable' }));
       },
     );
     return () => { active = false; };
@@ -123,10 +128,10 @@ export default function App() {
 
   // Try again a while after each failure. Waiting for one try to finish keeps slow ones from piling up.
   useEffect(() => {
-    if (!connectionFailure) return;
+    if (!connectionFailure && !stale) return;
     const retry = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
     return () => clearTimeout(retry);
-  }, [connectionFailure]);
+  }, [connectionFailure, stale]);
 
   // Source of truth for the clock
   useEffect(() => {
@@ -186,6 +191,7 @@ export default function App() {
         events={upcomingEvents}
         look={look}
         asleep={asleep}
+        night={night}
         disconnected={needsReconnect}
         onSleep={sleepNow}
         onNavigate={handleNavigate}
@@ -194,7 +200,7 @@ export default function App() {
         onEventsChanged={reloadEvents}
       />
     );
-    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} swipe={swipe} onChanged={reloadEvents} />;
+    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} weekStart={hubData?.week_starts_on} swipe={swipe} onChanged={reloadEvents} />;
     return <ListsView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
   };
 
@@ -209,19 +215,12 @@ export default function App() {
 
   // Not logged in -> Show the brand Lock Screen
   if (!session) {
-    return <LoginScreen />;
+    return <LoginScreen now={currentTime} />;
   }
 
   // Logged in, but needs to set up Hub
   if (hubStatus === 'setup') {
-    return (
-      <SettingsModal 
-        session={session} 
-        isOnboarding={true} 
-        // Reload so the new hub and its members are fetched, as saving settings does
-        onComplete={() => window.location.reload()} 
-      />
-    );
+    return <Setup key={userId} userId={userId} look={look} now={currentTime} onLook={changeLook} onDone={() => setAttempt((n) => n + 1)} />;
   }
 
   // Logged in & Hub Setup, Render the swipeable hub
@@ -232,25 +231,28 @@ export default function App() {
         onNavigate={handleNavigate}
         lookOpen={showLook}
         onLook={() => setShowLook((open) => !open)}
-        onSettings={() => setShowSettings(true)}
+        onSettings={() => setShowSettings('family')}
       />
-      {showLook && <LookPanel look={look} onChange={changeLook} onClose={() => setShowLook(false)} />}
+      {showLook && <LookPanel look={look} onChange={changeLook} onSleepSettings={() => { setShowLook(false); setShowSettings('screen'); }} onClose={() => setShowLook(false)} />}
 
-      {/* Render Settings Modal conditionally as an overlay */}
       {showSettings && (
-        <SettingsModal 
-          session={session} 
-          isOnboarding={false} 
-          onClose={() => setShowSettings(false)} 
-          onComplete={() => {
-            setShowSettings(false);
-            // window reload to clean fetch new data and re-render UI
-            window.location.reload(); 
-          }} 
+        <SettingsModal
+          session={session}
+          look={look}
+          startAt={showSettings}
+          onLook={changeLook}
+          onClose={() => setShowSettings(null)}
+          onSaved={() => {
+            setShowSettings(null);
+            setAttempt((n) => n + 1); // loads the family again
+          }}
         />
       )}
 
       <main className="stage">
+        {isDemo && !asleep && (
+          <p className="demo-note">You're visiting the Riveras. Nothing here is saved.<button onClick={leaveDemo}>Set up my family</button></p>
+        )}
         {needsReconnect && !asleep && (
           <button className="reconnect-btn" onClick={signInWithGoogle}>
             Calendar disconnected. Tap to reconnect Google.

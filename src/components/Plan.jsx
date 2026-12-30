@@ -6,7 +6,7 @@ import { tasksLeft } from '../lib/routines';
 const MOST_TOMORROW = 4;
 
 /** Today and tomorrow, beside the scene. */
-export default function Plan({ agenda, now, lists, timeZone, onOpenEvent, onNavigate }) {
+export default function Plan({ agenda, now, lists, timeZone, weekStart, onOpenEvent, onNavigate }) {
   const row = (event, day) => {
     const isNext = day === now && event === agenda.next;
     const past = event.end <= now;
@@ -20,7 +20,7 @@ export default function Plan({ agenda, now, lists, timeZone, onOpenEvent, onNavi
   };
 
   const dinners = lists.meals && weekMenu(lists.meals, now, timeZone)[0].meals.map((meal) => meal.title);
-  const left = lists.tasks && tasksLeft(lists.tasks, now, timeZone);
+  const left = lists.tasks && tasksLeft(lists.tasks, now, timeZone, weekStart);
   const more = (agenda?.tomorrow.length ?? 0) - MOST_TOMORROW;
 
   return (
