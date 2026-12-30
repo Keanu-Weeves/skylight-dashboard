@@ -30,6 +30,7 @@ export function demoTables(now) {
   const grocery = (item_name, category, is_checked = false) => ({ item_name, category, is_checked });
   return {
     hubs: [{ id: HUB, owner_id: 'demo', family_name: 'Rivera', weather_location: 'Asheville, NC', week_starts_on: 0, created_at: day(-60).toISOString() }],
+    hub_accounts: [{ user_id: 'demo', hub_id: HUB, role: 'owner', created_at: day(-60).toISOString() }],
     hub_members: PEOPLE.map(([name, tone], i) => ({ id: uuid(2, i + 1), hub_id: HUB, name, color: PERSON_COLORS[tone].color, avatar: '👤', created_at: new Date(+day(-60) + i).toISOString() })),
     tasks,
     task_history: [
