@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient';
 import { fetchHomeEvents } from './services/calendarService';
 import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
 import { fetchHub } from './services/hubService';
+import { setReportScreen } from './services/crashReport';
 import { useWeather } from './services/useWeather';
 import { useSleep } from './lib/useSleep';
 import { forecastView } from './lib/weather';
@@ -12,6 +13,7 @@ import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStora
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import LoginScreen from './LoginScreen';
 import ConnectionProblem from './components/ConnectionProblem';
+import CrashGuard from './components/CrashGuard';
 import SettingsModal from './components/SettingsModal';
 import GlanceView from './components/GlanceView';
 import GridView from './components/GridView';
@@ -172,6 +174,7 @@ export default function App() {
   };
 
   const screen = screens[currentIndex];
+  useLayoutEffect(() => setReportScreen(screen), [screen]);
   const renderScreen = () => {
     if (screen === 'home') return (
       <GlanceView
@@ -271,7 +274,7 @@ export default function App() {
               onDragEnd={handleDragEnd}
               className="screen-wrapper"
             >
-              {renderScreen()}
+              <CrashGuard screen={screen}>{renderScreen()}</CrashGuard>
             </motion.div>
           </AnimatePresence>
         </div>
