@@ -7,7 +7,7 @@ const RETRY_MS = 60 * 1000;
 
 /** The forecast, kept up to date. `problem` says why there isn't one, and the last good forecast stays if a refresh fails. */
 export function useWeather(location, ready) {
-  const [weather, setWeather] = useState(null);
+  const [found, setFound] = useState({}); // { location, weather }, since another town's weather is worse than none
   const [problem, setProblem] = useState(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export function useWeather(location, ready) {
       try {
         const latest = await fetchWeather(location);
         if (!active) return;
-        setWeather((last) => ({ ...latest, alerts: latest.alerts ?? last?.alerts ?? [] }));
+        setFound((last) => ({ location, weather: { ...latest, alerts: latest.alerts ?? (last.location === location ? last.weather.alerts : []) } }));
         setProblem(null);
       } catch (error) {
         if (!active) return;
@@ -36,5 +36,5 @@ export function useWeather(location, ready) {
     };
   }, [location, ready]);
 
-  return { weather, problem };
+  return { weather: found.location === location ? found.weather : null, problem };
 }

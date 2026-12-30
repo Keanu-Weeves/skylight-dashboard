@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
-import { DEFAULT_LOOK, PERSON_COLORS, SCENES, SCENE_GROUPS, THEMES, isDark, lookVariables, readLook, sceneAt, unusedTone, videoFile, withTones } from '../src/lib/look.js'
+import { DEFAULT_LOOK, PERSON_COLORS, SCENES, SCENE_GROUPS, THEMES, isDark, isNight, lookVariables, readLook, sceneAt, unusedTone, videoFile, withTones } from '../src/lib/look.js'
 
 const channel = (value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
 const luminance = (hex) => [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16) / 255))
@@ -139,10 +139,25 @@ test('more people than colors still all get one', () => {
 
 test('screens take every color from the theme', () => {
   const files = ['src', 'src/components'].flatMap((dir) => readdirSync(dir).map((name) => `${dir}/${name}`))
-    .filter((file) => /\.(css|jsx)$/.test(file) && !/LoginScreen|src\/index\.css/.test(file)) // the sign-in screen always sits on video
+    .filter((file) => /\.(css|jsx)$/.test(file) && !/src\/index\.css/.test(file))
   assert.ok(files.length > 10)
   for (const file of files) {
     const typed = readFileSync(file, 'utf8').match(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/gi)
     assert.equal(typed, null, `${file} has ${typed}`)
   }
+})
+
+test('night hours run past midnight, at home', () => {
+  const look = { ...DEFAULT_LOOK, night: true, nightFrom: '21:00', nightTo: '06:00' }
+  const at = (time, more) => isNight({ ...look, ...more }, new Date(`2026-12-30T${time}:00-05:00`), 'America/New_York')
+  assert.deepEqual(['20:59', '21:00', '23:59', '00:00', '05:59', '06:00', '12:00'].map((t) => at(t)), [false, true, true, true, true, false, false])
+  assert.deepEqual(['12:59', '13:00', '14:59', '15:00'].map((t) => at(t, { nightFrom: '13:00', nightTo: '15:00' })), [false, true, true, false])
+  assert.equal(at('21:00', { nightTo: '21:00' }), false)
+  assert.equal(at('23:00', { night: false }), false)
+})
+
+test('damaged night hours go back to the usual ones', () => {
+  for (const odd of ['25:00', '9:00', '', null, 21, '21:00:00', '21:60']) assert.equal(readLook(JSON.stringify({ nightFrom: odd })).nightFrom, '21:00')
+  assert.equal(readLook('{"night":"yes"}').night, false)
+  assert.deepEqual(readLook('{"night":true,"nightFrom":"22:30","nightTo":"07:15"}'), { ...DEFAULT_LOOK, night: true, nightFrom: '22:30', nightTo: '07:15' })
 })

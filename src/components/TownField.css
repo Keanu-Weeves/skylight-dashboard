@@ -1,0 +1,5 @@
+.town-field .hint { min-height: 1.4em; margin-top: 0.5rem; }
+.towns { list-style: none; margin-top: 0.3rem; }
+.towns button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 2.9rem; padding: 0 0.6rem; border-radius: 0.8rem; text-align: left; }
+.towns button:hover { background: var(--raised); }
+.towns .icon { color: var(--muted); }

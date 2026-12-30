@@ -1,11 +1,15 @@
+import { createDemoCalendar } from '../demo/calendar.js';
+import { isDemo } from '../demo/mode.js';
 import { startOfDay, toEvent } from '../lib/calendarDays.js';
 
 export const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
+const send = isDemo ? createDemoCalendar() : (url, options) => fetch(url, options);
+
 async function fetchEvents(providerToken, params, members) {
   const query = new URLSearchParams({ ...params, singleEvents: 'true', orderBy: 'startTime' });
-  const response = await fetch(`${EVENTS_URL}?${query}`, { headers: { Authorization: `Bearer ${providerToken}` } });
+  const response = await send(`${EVENTS_URL}?${query}`, { headers: { Authorization: `Bearer ${providerToken}` } });
   if (!response.ok) throw new Error(`Google Calendar answered ${response.status}`);
 
   const data = await response.json();
@@ -28,7 +32,7 @@ export async function fetchGridEvents(providerToken, timeMin, timeMax, members =
 // Every change goes through here. A stalled request would leave the form waiting forever.
 async function request(providerToken, method, { id, params = {}, body }) {
   const query = new URLSearchParams(params).toString();
-  const response = await fetch(`${EVENTS_URL}${id ? `/${encodeURIComponent(id)}` : ''}${query && `?${query}`}`, {
+  const response = await send(`${EVENTS_URL}${id ? `/${encodeURIComponent(id)}` : ''}${query && `?${query}`}`, {
     method,
     headers: { Authorization: `Bearer ${providerToken}`, ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),

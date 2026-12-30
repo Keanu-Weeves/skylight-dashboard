@@ -17,15 +17,21 @@ export function addMonths(date, months) {
   return new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay));
 }
 
-export const weekDays = (date) => Array.from({ length: 7 }, (_, i) => addDays(date, i - date.getDay()));
+// How many days into its week a date is. Weeks start on Sunday (0) or Monday (1).
+const intoWeek = (date, weekStart) => (date.getDay() - weekStart + 7) % 7;
+
+export const weekDays = (date, weekStart = 0) => Array.from({ length: 7 }, (_, i) => addDays(date, i - intoWeek(date, weekStart)));
+
+/** A list that begins with Sunday, begun with the first day of the week instead. */
+export const fromWeekStart = (list, weekStart = 0) => [...list.slice(weekStart), ...list.slice(0, weekStart)];
 
 /** The month as rows of seven days, with null for days outside it. */
-export function monthWeeks(date) {
+export function monthWeeks(date, weekStart = 0) {
   const first = new Date(date.getFullYear(), date.getMonth(), 1);
   const count = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  const rows = Math.ceil((first.getDay() + count) / 7);
+  const rows = Math.ceil((intoWeek(first, weekStart) + count) / 7);
   return Array.from({ length: rows }, (_, row) => Array.from({ length: 7 }, (_, column) => {
-    const day = row * 7 + column - first.getDay();
+    const day = row * 7 + column - intoWeek(first, weekStart);
     return day >= 0 && day < count ? addDays(first, day) : null;
   }));
 }

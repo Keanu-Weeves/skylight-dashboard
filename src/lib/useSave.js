@@ -1,9 +1,7 @@
 import { useRef, useState } from 'react';
 
-const NOT_SAVED = "That didn't save. Check your connection and try again.";
-
-/** Runs a form's save once at a time. On failure the form stays open with what was typed and says why. */
-export function useSave() {
+/** Runs a form's save once at a time. On failure the form stays open with what was typed and says why, which `whyNot` answers. */
+export function useSave(whyNot) {
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false); // set at once, so a double tap can't save twice
@@ -17,7 +15,7 @@ export function useSave() {
     const saved = await work();
     savingRef.current = false;
     setSaving(false);
-    if (!saved) setProblem(NOT_SAVED);
+    if (!saved) setProblem(whyNot());
   };
 
   return { problem, saving, save, clear: () => setProblem('') };

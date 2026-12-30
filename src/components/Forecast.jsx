@@ -4,8 +4,7 @@ import './Forecast.css';
 
 const PROBLEMS = {
   'no-place': 'Add where you live in Settings to see the weather.',
-  'not-found': "HearthOS couldn't find where you live. Check the town or zip code in Settings.",
-  abroad: 'Forecasts only cover the United States for now. Check the town in Settings.',
+  'not-found': "HearthOS couldn't find where you live. Choose your town again in Settings. Forecasts only cover the United States for now.",
   offline: "Can't reach the weather right now. HearthOS keeps trying.",
 };
 

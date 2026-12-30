@@ -32,7 +32,7 @@ export default function TaskHistory({ hubId, tasks, members, now, timeZone, onPu
   const handlePutBack = async (item, task) => {
     setProblem('');
     if (await onPutBack(task)) setPutBack((was) => [...was, item.id]);
-    else setProblem(`${item.title} wasn't put back. Check your connection and try again.`);
+    else setProblem(`${item.title} wasn't put back. Try again in a minute.`);
   };
 
   const today = homeDay(now, timeZone);

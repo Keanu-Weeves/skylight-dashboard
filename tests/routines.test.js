@@ -144,3 +144,12 @@ test('a routine that is due again stays on the board when it becomes a one-off',
   assert.ok(!('is_completed' in taskFromForm(form, { ...daily, completed_at: WED }, ...at(WED)))) // done today, so it stays done
   assert.ok(!('is_completed' in taskFromForm({ ...form, frequency: 'weekly' }, daily, ...at(WED))))
 })
+
+test('weekly routines can start again on Monday instead', () => {
+  const t = chore({ frequency: 'weekly', is_completed: true, completed_at: '2026-12-26T17:00:00Z' }) // Saturday
+  const sunday = at('2026-12-27T17:00:00Z')
+  const monday = at('2026-12-28T17:00:00Z')
+  assert.deepEqual([isDone(t, ...sunday), isDone(t, ...sunday, 1), isDone(t, ...monday, 1)], [false, true, false])
+  assert.deepEqual([tasksLeft([t], ...sunday), tasksLeft([t], ...sunday, 1)], [1, 0])
+  assert.equal(taskState({ ...t, completed_at: '2026-12-28T04:59:00Z' }, ...monday, 1).done, false) // Sunday night at home
+})

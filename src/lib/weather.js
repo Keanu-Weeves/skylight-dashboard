@@ -1,7 +1,7 @@
 // Turns what the National Weather Service sends into what the screens show.
 // Its times are local to the forecast, such as 2026-12-30T08:00:00-05:00, so days and hours are read straight from the text.
 
-/** Why there's no forecast: 'no-place', 'not-found' or 'abroad'. */
+/** Why there's no forecast: 'no-place' or 'not-found'. */
 export class WeatherError extends Error {
   constructor(reason) {
     super(`No forecast: ${reason}`);
@@ -13,26 +13,6 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const time = (text) => new Date(text ?? NaN).getTime();
 const fahrenheit = (value, unit) => (number(value) === null ? null : Math.round(/C$/.test(unit ?? '') ? value * 1.8 + 32 : value));
-
-/** What to search for, best first. The search needs a comma before the state. */
-export function placeQueries(text) {
-  const typed = (text ?? '').trim();
-  const [, zip] = typed.match(/^(\d{5})(-\d{4})?$/) ?? [];
-  if (zip) return [{ name: zip, countryCode: 'US' }]; // other countries use the same numbers
-  const [, town, state] = typed.match(/^([^,]*[^,\s])\s+([a-z]{2})$/i) ?? [];
-  return [state && `${town}, ${state}`, typed].filter(Boolean).map((name) => ({ name }));
-}
-
-/** The town to use from the search results, or null if there isn't one. */
-export function choosePlace(results) {
-  const found = list(results);
-  const place = found.find((result) => result.feature_code?.startsWith('PPL')) ?? found[0]; // a town, not a dam or a park
-  if (!place) return null;
-  if (place.country_code !== 'US') throw new WeatherError('abroad');
-  // The Weather Service accepts at most four decimals
-  const round = (degrees) => Number(degrees.toFixed(4));
-  return { name: [place.name, place.admin1].filter(Boolean).join(', '), latitude: round(place.latitude), longitude: round(place.longitude) };
-}
 
 const KINDS = [
   ['storm', /thunder|t-storm|tornado|hurricane|tropical/i],

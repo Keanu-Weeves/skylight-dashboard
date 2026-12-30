@@ -20,10 +20,11 @@ const TOAST_MS = 8000;
 const canMove = (event) => event.canEdit && !event.hasGuests;
 
 /** The calendar. `swipe` controls the swipe between screens, and `onChanged` runs after an event is added, changed or deleted. */
-export default function GridView({ currentTime = new Date(), forecast, weatherProblem, hubMembers, googleToken, swipe, onChanged }) {
+export default function GridView({ currentTime = new Date(), forecast, weatherProblem, hubMembers, googleToken, weekStart, swipe, onChanged }) {
   const [activeView, setActiveView] = useState('week');
   const [viewDate, setViewDate] = useState(new Date());
-  const [people, setPeople] = useState([]); // ids of the people to show, or none for everyone
+  const [chosenPeople, setPeople] = useState([]); // ids of the people to show, or none for everyone
+  const people = chosenPeople.filter((id) => hubMembers.some((member) => member.id === id)); // someone may have been removed in Settings
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [todayCount, setTodayCount] = useState(0); // going up scrolls back to the current time
@@ -130,7 +131,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
   const agendaDays = Array.from({ length: STEPS.agenda }, (_, i) => addDays(viewDate, i));
   const headings = {
     day: () => viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
-    week: () => rangeLabel(weekDays(viewDate)),
+    week: () => rangeLabel(weekDays(viewDate, weekStart)),
     month: () => viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
     agenda: () => rangeLabel(agendaDays),
   };
@@ -161,13 +162,13 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
       </header>
 
       <div className={`calendar-board ${activeView === 'day' ? 'with-month' : ''}`}>
-        {activeView === 'month' && <MonthGrid date={viewDate} events={shownEvents} now={currentTime} onSelect={(event) => setOpen({ event })} onOpenDay={openDay} />}
+        {activeView === 'month' && <MonthGrid weekStart={weekStart} date={viewDate} events={shownEvents} now={currentTime} onSelect={(event) => setOpen({ event })} onOpenDay={openDay} />}
         {activeView === 'agenda' && <AgendaList days={agendaDays} events={shownEvents} members={hubMembers} now={currentTime} onSelect={(event) => setOpen({ event })} />}
-        {activeView === 'day' && <MiniMonth date={viewDate} now={currentTime} events={shownEvents} onPick={setViewDate} />}
+        {activeView === 'day' && <MiniMonth weekStart={weekStart} date={viewDate} now={currentTime} events={shownEvents} onPick={setViewDate} />}
         {(activeView === 'day' || activeView === 'week') && (
           <TimeGrid
             key={`${activeView}-${todayCount}`}
-            days={activeView === 'week' ? weekDays(viewDate) : [viewDate]}
+            days={activeView === 'week' ? weekDays(viewDate, weekStart) : [viewDate]}
             events={shownEvents}
             now={currentTime}
             onSelect={(event) => setOpen({ event })}

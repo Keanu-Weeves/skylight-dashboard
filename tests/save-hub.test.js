@@ -5,6 +5,7 @@ import { after, beforeEach, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 
 const script = readFileSync(new URL('../supabase/migrations/20261229000000_protect_family_data.sql', import.meta.url), 'utf8')
+const weekScript = readFileSync(new URL('../supabase/migrations/20261231000000_week_start.sql', import.meta.url), 'utf8')
 const ME = '00000000-0000-4000-8000-000000000001'
 const THEM = '00000000-0000-4000-8000-000000000002'
 const id = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -30,6 +31,7 @@ const tables = (onDelete) => `
 const start = async (onDelete = '', before = '') => {
   await db.exec(tables(onDelete) + before)
   await db.exec(script)
+  await db.exec(weekScript)
 }
 const as = async (user, role = 'authenticated') => {
   await db.exec(`reset role; select set_config('test.uid', '${user ?? ''}', false); set role ${role};`)
@@ -153,4 +155,18 @@ test('running the script again is harmless, and tasks already checked get a time
   assert.ok(first)
   await db.exec(script)
   assert.deepEqual((await rows('select completed_at from tasks'))[0].completed_at, first)
+})
+
+test('the week start is saved, kept when it is not sent, and checked', async () => {
+  const send = async (week) => {
+    await as(ME)
+    try { await db.query(`select save_hub(p_family_name => 'Rivera', p_weather_location => '', p_members => '[]'${week === undefined ? '' : `, p_week_starts_on => ${week}::smallint`})`) } finally { await db.exec('reset role') }
+    return (await rows('select week_starts_on from hubs'))[0].week_starts_on
+  }
+  assert.equal(await send(), 0)
+  assert.equal(await send(1), 1)
+  assert.equal(await send(), 1) // the previous app, still open on another screen
+  await assert.rejects(send(3), /week_starts_on/)
+  await db.exec(weekScript)
+  assert.equal(await send(), 1)
 })

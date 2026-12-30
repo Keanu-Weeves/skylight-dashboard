@@ -1,3 +1,4 @@
+import { isDemo } from '../demo/mode';
 import { describeError, worthReporting } from '../lib/recovery';
 import { supabase } from '../supabaseClient';
 
@@ -12,7 +13,7 @@ export async function reportCrash(error) {
   try {
     const details = describeError(error, window.location.origin);
     const key = `${details.name} ${details.at}`;
-    if (!import.meta.env.PROD || !worthReporting(details) || sent.has(key)) return;
+    if (!import.meta.env.PROD || isDemo || !worthReporting(details) || sent.has(key)) return;
     sent.add(key);
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;

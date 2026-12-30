@@ -15,7 +15,7 @@ export default function Kitchen({ lists, members, now, timeZone, say }) {
   const week = weekMenu(lists.meals, now, timeZone);
   const [today, ...later] = week;
   const [tonight, ...alsoTonight] = today.meals;
-  const ready = lists.status !== 'loading';
+  const ready = lists.loaded.meals;
   const needs = (meals) => missingItems(meals.filter((meal) => !meal.on_list).map((meal) => meal.ingredients), lists.groceries);
   const cookOf = (meal) => members.find((member) => member.id === meal?.cook_id);
 
@@ -45,7 +45,7 @@ export default function Kitchen({ lists, members, now, timeZone, say }) {
   const mealRow = (day, meal, i) => (
     <button key={meal?.id ?? day.key} className="menu-row" onClick={() => setForm({ day, meal })}>
       <time dateTime={day.key}>{i === 0 && <>{day.weekday}<b>{day.date}</b></>}</time>
-      <strong className={meal ? '' : 'open'}>{meal?.title ?? 'Plan a dinner'}</strong>
+      <strong className={meal ? '' : 'open'}>{meal?.title ?? (ready || lists.status === 'loading' ? 'Plan a dinner' : "Couldn't load")}</strong>
       {meal ? cookOf(meal) && <Face person={cookOf(meal)} /> : <Icon name="plus" />}
     </button>
   );
@@ -63,7 +63,7 @@ export default function Kitchen({ lists, members, now, timeZone, say }) {
         <article className="tonight">
           <header><p>Tonight</p><button className="quiet" onClick={() => setForm({ day: today, meal: tonight })}>{tonight ? 'Change' : 'Plan it'}</button></header>
           <div>
-            <h2>{tonight?.title ?? (ready ? 'Nothing planned' : 'Loading…')}</h2>
+            <h2>{tonight?.title ?? (ready ? 'Nothing planned' : lists.status === 'failed' ? "Couldn't load" : 'Loading…')}</h2>
             {ready && <p>{tonight ? cook && `${cook.name} is cooking` : 'Pick a favorite or type something new.'}</p>}
           </div>
           {tonight?.ingredients?.length > 0 && (

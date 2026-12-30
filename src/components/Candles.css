@@ -1,0 +1,30 @@
+.mantel { width: 100%; }
+.candles { display: flex; justify-content: center; align-items: flex-end; gap: clamp(0.3rem, 1.2vw, 1.4rem); min-height: 11.5rem; padding: 0 1rem; }
+.shelf { height: 0.7rem; background: var(--mantel); mask-image: linear-gradient(90deg, transparent, var(--scene-dark) 18% 82%, transparent); }
+
+.candle { position: relative; flex: 0 1 5rem; min-width: 0; display: grid; justify-items: center; color: inherit; text-shadow: inherit; animation: set-down 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.candle:focus-visible { outline-color: currentColor; border-radius: 0.8rem; }
+
+.wax { position: relative; width: min(2.6rem, 78%); height: var(--tall); border-radius: 0.5rem 0.5rem 0.15rem 0.15rem; background: var(--wax-shine), var(--wax); transition: filter 0.6s; }
+.wax::before { content: ''; position: absolute; left: 50%; top: -0.5rem; width: 0.14rem; height: 0.55rem; margin-left: -0.07rem; background: var(--wick); }
+/* The light each flame throws, in that person's color */
+.candle::before { content: ''; position: absolute; z-index: -1; left: 50%; top: -3.6rem; width: 11rem; height: 11rem; margin-left: -5.5rem; border-radius: 50%; background: radial-gradient(closest-side, var(--wax), transparent); opacity: 0.5; transition: opacity 0.6s; animation: glow var(--beat) ease-in-out infinite alternate; }
+
+.flame { width: 1.15rem; height: 2.3rem; margin-bottom: 0.15rem; border-radius: 50% 50% 48% 48% / 68% 68% 34% 34%; background: var(--flame); transform-origin: 50% 90%; transition: opacity 0.35s; animation: catch 0.9s 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards, flicker var(--beat) 1.3s ease-in-out infinite alternate; }
+.candle.out .flame, .candle.out::before { opacity: 0; }
+.candle.out .wax { filter: brightness(0.6); }
+
+.candle-name { position: absolute; top: calc(100% + 1.4rem); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; line-height: 1.4; }
+.mantel { padding-bottom: 2.6rem; }
+
+.many { gap: 0.3rem; padding: 0; }
+.many .candle-name { font-size: 0.85rem; }
+
+@keyframes set-down { from { transform: translateY(-2.5rem) scale(0.9); opacity: 0; } }
+@keyframes catch { from { transform: scale(0); } }
+@keyframes flicker { 0% { transform: scale(1, 1) rotate(-1.5deg); } 35% { transform: scale(0.94, 1.07) rotate(1deg); } 70% { transform: scale(1.04, 0.95) rotate(-0.5deg); } 100% { transform: scale(0.97, 1.05) rotate(1.8deg); } }
+@keyframes glow { from { transform: scale(0.95); } to { transform: scale(1.06); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .candle, .candle::before, .flame { animation: none; }
+}

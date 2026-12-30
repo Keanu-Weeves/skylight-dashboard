@@ -1,0 +1,50 @@
+.look-pickers h3 { font-weight: 500; font-size: 1rem; margin: 1.5rem 0 0.6rem; }
+.look-pickers h4 { font-weight: 400; font-size: 0.95rem; color: var(--muted); margin: 0.9rem 0 0.4rem; }
+
+.look-grid { display: grid; align-items: start; gap: 0.7rem; }
+.look-grid.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-grid.scenes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.look-grid button { text-align: left; font-size: 0.95rem; line-height: 1.35; }
+.look-grid small { display: block; color: var(--muted); font-size: 0.82rem; }
+
+.look-sample {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 4.6rem;
+  margin-bottom: 0.4rem;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.look-sample span {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.55rem 0.6rem;
+  font-size: 1.3rem;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.look-sample em { height: 0.4rem; width: 70%; border-radius: 1rem; }
+
+.look-thumb {
+  display: block;
+  height: 3.8rem;
+  margin-bottom: 0.35rem;
+  border-radius: 0.8rem;
+  background: var(--raised) center / cover;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Half morning, half night */
+.look-thumb.follows-day {
+  background-image: url(/videos/morning.webp), url(/videos/night.webp);
+  background-size: 50% 100%;
+  background-position: left, right;
+  background-repeat: no-repeat;
+}
+
+[aria-pressed='true'] > .look-sample,
+[aria-pressed='true'] > .look-thumb { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }

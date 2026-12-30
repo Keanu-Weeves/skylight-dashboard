@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newId } from '../lib/newId';
+import { saveFailure } from '../lib/saveFailure';
 import { supabase } from '../supabaseClient';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -30,10 +31,12 @@ const put = (rows, changed) => {
 export function useLists(hubId) {
   const [lists, setLists] = useState({ tasks: [], meals: [], groceries: [], saved_meals: [] });
   const [status, setStatus] = useState('loading'); // 'loading', 'ready' or 'failed'
+  const [loaded, setLoaded] = useState({}); // which lists have loaded at least once, so an empty one can be believed
   const [attempt, setAttempt] = useState(0);
   // So a load can't undo a change it was too early to include
   const changes = useRef(0); // goes up with each change
   const saving = useRef(0); // how many are on their way now
+  const failure = useRef(''); // why the last one wasn't saved
 
   const show = useCallback((table, change) => {
     setLists((was) => ({ ...was, [table]: change(was[table]) }));
@@ -55,6 +58,7 @@ export function useLists(hubId) {
         return;
       }
       setLists((was) => Object.fromEntries(TABLES.map((table, i) => [table, results[i].data ?? was[table]])));
+      setLoaded((was) => ({ ...was, ...Object.fromEntries(TABLES.filter((_, i) => results[i].data).map((table) => [table, true])) }));
       setStatus(results.some(({ error }) => error) ? 'failed' : 'ready');
     };
     load();
@@ -87,19 +91,23 @@ export function useLists(hubId) {
   const actions = useMemo(() => {
     const run = async (request) => {
       saving.current += 1;
-      let error, data;
+      let error, data, status;
       try {
-        ({ error, data } = await request);
+        ({ error, data, status } = await request);
       } catch (thrown) {
         error = thrown;
       }
       saving.current -= 1;
       changes.current += 1;
-      if (error) console.error('A list change was not saved:', error);
+      if (error) {
+        failure.current = saveFailure({ error, status });
+        console.error('A list change was not saved:', error);
+      }
       return { error, data };
     };
     return {
       retry: () => setAttempt((n) => n + 1),
+      whyNotSaved: () => failure.current,
 
       /** Adds rows, or puts deleted ones back. Give each an id, so trying again can't add it twice. */
       async add(table, rows) {
@@ -117,6 +125,7 @@ export function useLists(hubId) {
         const { error, data } = await run(supabase.from(table).update(values).in('id', rows.map(({ id }) => id)).select('id'));
         if (!error && data.length > 0) return true;
         if (!error) { // deleted on another screen
+          failure.current = saveFailure();
           show(table, (was) => without(was, rows));
           return false;
         }
@@ -138,7 +147,7 @@ export function useLists(hubId) {
     };
   }, [hubId, show]);
 
-  return { ...lists, status, ...actions };
+  return { ...lists, status, loaded, ...actions };
 }
 
 /** What was finished lately, newest first. Throws if it can't be loaded. */

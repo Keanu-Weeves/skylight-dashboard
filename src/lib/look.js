@@ -95,12 +95,13 @@ export const SCENE_GROUPS = [
 // Minutes without a touch before Home shows just the scene. 0 is never.
 export const SLEEP_AFTER = [1, 5, 15, 0];
 
-export const DEFAULT_LOOK = { mode: 'auto', theme: 'ember', scene: 'hearth', sleep: 5, asleep: 'clock' };
+export const DEFAULT_LOOK = { mode: 'auto', theme: 'ember', scene: 'hearth', sleep: 5, asleep: 'clock', night: false, nightFrom: '21:00', nightTo: '06:00' };
 
 /** The look saved on this screen. Anything missing or no longer offered goes back to the default. */
 export function readLook(text) {
   let saved;
   try { saved = JSON.parse(text); } catch { /* damaged, so nothing is kept */ }
+  const time = (name) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(saved?.[name]) ? saved[name] : DEFAULT_LOOK[name]);
   const has = (options, value) => Object.keys(options).includes(value);
   return {
     mode: ['light', 'dark', 'auto'].includes(saved?.mode) ? saved.mode : DEFAULT_LOOK.mode,
@@ -108,6 +109,9 @@ export function readLook(text) {
     scene: has(SCENES, saved?.scene) ? saved.scene : DEFAULT_LOOK.scene,
     sleep: SLEEP_AFTER.includes(saved?.sleep) ? saved.sleep : DEFAULT_LOOK.sleep,
     asleep: ['clock', 'scene'].includes(saved?.asleep) ? saved.asleep : DEFAULT_LOOK.asleep,
+    night: saved?.night === true,
+    nightFrom: time('nightFrom'),
+    nightTo: time('nightTo'),
   };
 }
 
@@ -128,6 +132,14 @@ export function isDark(look, now, sun, timeZone) {
   const [sunrise, sunset] = known ? [sun.sunrise, sun.sunset] : [7 * 60, 18 * 60];
   const minutes = minutesAt(now, timeZone);
   return minutes < sunrise || minutes >= sunset;
+}
+
+/** Whether it's the hours this screen should be dark, which can run past midnight. The same time twice is no hours at all. */
+export function isNight(look, now, timeZone) {
+  if (!look.night) return false;
+  const [from, to] = [look.nightFrom, look.nightTo].map((time) => { const [hours, minutes] = time.split(':').map(Number); return hours * 60 + minutes; });
+  const minutes = minutesAt(now, timeZone);
+  return from <= to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
 }
 
 /** The scene to show now. "Follows the day" is a different one in the morning, afternoon, evening and at night. */

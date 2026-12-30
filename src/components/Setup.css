@@ -1,0 +1,81 @@
+/* The same shape as Home, so finishing feels like walking in */
+.setup { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); height: 100%; padding: 1.2rem 0 1.2rem 1.2rem; transition: grid-template-columns 1.1s cubic-bezier(0.3, 0.8, 0.3, 1), padding 1.1s; }
+.setup.done { grid-template-columns: minmax(0, 1fr) minmax(0, 0fr); padding: 0; }
+.setup.done .scene { border-radius: 0; }
+.setup .scene { transition: border-radius 1.1s; }
+
+.setup-top { display: flex; justify-content: space-between; align-items: center; min-height: 3.4rem; }
+.setup-top img { width: 3.2rem; height: 3.2rem; border-radius: 0.8rem; }
+.setup-weather { display: flex; align-items: center; gap: 0.6rem; font-size: 2.4rem; font-weight: 300; line-height: 1.2; animation: rise 0.8s backwards; }
+.setup-weather .icon { width: 2.4rem; height: 2.4rem; }
+
+/* Everyone's candle is lit again for the ending */
+.setup.done .mantel { max-width: 52rem; }
+.setup-room { display: grid; justify-items: center; gap: 1.6rem; text-align: center; }
+.setup-name { font-size: clamp(2.6rem, 5vw, 6rem); font-weight: 200; line-height: 1.05; letter-spacing: -0.035em; margin-top: 1.2rem; text-align: center; overflow-wrap: anywhere; text-wrap: balance; }
+.setup-name:focus { outline: none; }
+.setup-name small { display: block; margin-bottom: 0.4rem; font-size: 0.32em; font-weight: 400; letter-spacing: 0; }
+.setup-name .blank { opacity: 0.45; }
+.done .setup-name { animation: rise 1.2s 0.5s backwards; }
+.setup-enter { display: flex; align-items: center; gap: 0.5rem; min-height: 3.4rem; padding: 0 1.4rem 0 1.9rem; border-radius: 2rem; background: var(--accent); color: var(--on-accent); font-size: 1.15rem; font-weight: 500; text-shadow: none; animation: rise 0.9s 1.6s backwards; }
+
+.embers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.embers i { position: absolute; left: var(--from); bottom: -1rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ember); box-shadow: 0 0 1rem 0.2rem var(--ember); opacity: 0; animation: ember var(--time) var(--wait) ease-out infinite; }
+@keyframes ember { 10% { opacity: 0.9; } 70% { opacity: 0.5; } to { transform: translate(var(--drift), -95vh) scale(0.3); opacity: 0; } }
+@keyframes rise { from { transform: translateY(1.2rem); opacity: 0; } }
+
+.setup-panel { display: flex; flex-direction: column; min-width: 0; padding: 1.2rem 2.8rem 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; transition: opacity 0.4s, visibility 0.4s; }
+.setup.done .setup-panel { opacity: 0; visibility: hidden; padding-inline: 0; }
+.setup-panel > * { flex: none; }
+
+.setup-steps { display: flex; gap: 0.5rem; margin-bottom: clamp(1.4rem, 7vh, 5rem); }
+.setup-steps i { width: 2.4rem; height: 0.25rem; border-radius: 1rem; background: var(--line); transition: background 0.6s; }
+.setup-steps .lit { background: var(--accent); }
+
+.setup-step { flex: 1 0 auto; animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.setup-step h1 { font-size: 2.9rem; text-wrap: balance; }
+.setup-step h1:focus { outline: none; }
+.setup-hint { margin: 0.9rem 0 2rem; color: var(--muted); font-size: 1.15rem; max-width: 26rem; }
+
+.setup-big { width: 100%; min-width: 0; min-height: 4rem; padding: 0; border: 0; border-bottom: 1.5px solid var(--line); background: none; font-size: 2rem; font-weight: 300; letter-spacing: -0.02em; user-select: text; transition: border-color 0.2s; }
+.setup-big:focus { outline: none; border-color: var(--accent); }
+.setup-big::placeholder { color: var(--muted); opacity: 0.6; }
+.setup-add { display: flex; align-items: center; gap: 1rem; }
+.setup-welcome { margin: 1rem 0 1.4rem; color: var(--accent); font-size: 1.1rem; animation: rise 0.6s backwards; }
+.setup-forecast { display: flex; align-items: center; gap: 0.6rem; margin-top: 1.2rem; font-size: 1.15rem; animation: rise 0.6s backwards; }
+.setup-forecast b { font-weight: 500; }
+.setup-forecast .icon { color: var(--accent); }
+
+.setup-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem; margin: 1.6rem -0.4rem 0; padding: 1rem 0.4rem 0.6rem; background: var(--bg); }
+.setup-foot .notice { flex: 1 0 100%; }
+.setup-foot .quiet { margin-left: -1.15rem; }
+.setup-foot .solid { min-height: 3.2rem; padding: 0 2rem; font-size: 1.1rem; }
+
+@media (max-width: 1180px) {
+  .setup { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .setup-panel { padding-inline: 1.8rem; }
+  .setup-step h1 { font-size: 2.3rem; }
+}
+
+@media (max-width: 860px) {
+  .setup { grid-template: 38% minmax(0, 1fr) / minmax(0, 1fr); padding: 0.8rem 0.8rem 0; transition: none; }
+  .setup.done { grid-template: 100% 0 / minmax(0, 1fr); }
+  .setup .scene-content { padding: 1rem; gap: 0.4rem; }
+  .setup:not(.done) .setup-top { position: absolute; inset: 1rem 1rem auto; }
+  .setup:not(.done) .setup-top img { display: none; }
+  .setup:not(.done) .setup-top { justify-content: flex-end; }
+  .setup:not(.done) .setup-weather { font-size: 1.4rem; }
+  .setup:not(.done) .scene-content { justify-content: flex-end; }
+  .setup-room { gap: 0.6rem; }
+  .setup-name { font-size: 2rem; }
+  .setup.done .setup-name { font-size: 2.6rem; }
+  .setup:not(.done) .candles { zoom: 0.62; }
+  .setup:not(.done) .candle-name { font-size: 1.5rem; }
+  .setup-panel { padding: 1.2rem 0.6rem 0; }
+  .setup-steps { margin-bottom: 1.2rem; }
+  .setup-hint { margin: 0.6rem 0 1.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .embers { display: none; }
+}
