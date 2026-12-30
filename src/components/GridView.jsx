@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { TIME_ZONE, fetchGridEvents, saveEvent, saveProblem } from '../services/calendarService';
-import { addDays, addMonths, describeWhen, eventsFor, knownPeople, rangeLabel, startOfDay, toEvent, weekDays } from '../lib/calendarDays';
+import { TIME_ZONE, UNREACHABLE, fetchGridEvents, loadProblem, saveEvent, saveProblem } from '../services/calendarService';
+import { addDays, addMonths, describeWhen, eventsFor, keepUnloaded, knownPeople, mergeCopies, rangeLabel, startOfDay, toEvent, weekDays } from '../lib/calendarDays';
 import { moveEvent, moveRequest, newForm } from '../lib/eventForm';
 import { loadCalendar, saveCalendar } from '../lib/lookStorage';
 import { useNarrow } from '../lib/useNarrow';
@@ -24,18 +24,21 @@ const TOAST_MS = 8000;
 // and moving sends Google a time, which an all-day event doesn't have.
 const canMove = (event) => event.canEdit && !event.hasGuests && !event.allDay;
 
-/** The calendar. `swipe` controls the swipe between screens, and `onChanged` runs after an event is added, changed or deleted. */
-export default function GridView({ currentTime = new Date(), forecast, weatherProblem, hubMembers, googleToken, weekStart, swipe, onChanged }) {
+/**
+ * The calendar. `swipe` controls the swipe between screens, and `version` goes up when the events need loading again.
+ * `onChanged` runs after an event is added, changed or deleted, and makes that happen.
+ */
+export default function GridView({ currentTime = new Date(), forecast, weatherProblem, hubMembers, weekStart, swipe, version, onChanged, onConnect }) {
   const [activeView, setActiveView] = useState('week');
   const [{ layout, fold }, setCalendar] = useState(loadCalendar); // for Day and Week
   const narrow = useNarrow();
   const [viewDate, setViewDate] = useState(new Date());
   const [chosenPeople, setPeople] = useState([]); // ids of the people to show, or none for everyone
   const people = chosenPeople.filter((id) => hubMembers.some((member) => member.id === id)); // someone may have been removed in Settings
-  const [calendarEvents, setCalendarEvents] = useState([]);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState([]); // each copy of an event by itself
+  const [calendars, setCalendars] = useState(null); // null until they load
+  const [problem, setProblem] = useState(null); // what couldn't be loaded, in words
   const [todayCount, setTodayCount] = useState(0); // going up scrolls back to the current time
-  const [savedCount, setSavedCount] = useState(0); // going up reloads the events
   const [open, setOpen] = useState(null); // { event } or { draft }
   const [moving, setMoving] = useState(false);
   const [toast, setToast] = useState(null); // { text, undo }
@@ -43,19 +46,20 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
 
   // --- FETCH GOOGLE EVENTS ---
   useEffect(() => {
-    if (!googleToken) return;
+    if (!version) return;
     let active = true;
     const loadEvents = async () => {
       const timeMin = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
       const timeMax = new Date(viewDate.getFullYear(), viewDate.getMonth() + 2, 0);
       try {
-        const events = await fetchGridEvents(googleToken, timeMin, timeMax, hubMembers);
+        const loaded = await fetchGridEvents(timeMin, timeMax, hubMembers);
         if (!active) return;
-        setCalendarEvents(events);
-        setLoadFailed(false);
+        setCalendarEvents((was) => keepUnloaded(loaded.events, was, loaded.problems));
+        setCalendars(loaded.calendars);
+        setProblem(loadProblem(loaded.problems));
       } catch (error) {
         console.error("Failed to fetch grid events:", error); // The last events stay on screen
-        if (active) setLoadFailed(true);
+        if (active) setProblem(UNREACHABLE);
       }
     };
     loadEvents();
@@ -64,7 +68,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
       active = false;
       clearInterval(eventsInterval);
     };
-  }, [viewDate, googleToken, hubMembers, savedCount]);
+  }, [viewDate, hubMembers, version]);
 
   useEffect(() => {
     if (!toast) return;
@@ -73,12 +77,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
   }, [toast]);
 
   // --- EVENT HANDLERS ---
-  // Load again, dropping any refresh that began before the change
-  const reload = () => {
-    setSavedCount(count => count + 1);
-    onChanged();
-  };
-  const put = (event) => setCalendarEvents(prev => [...prev.filter(e => e.id !== event.id), event]);
+  const put = (event) => setCalendarEvents(prev => [...prev.filter(e => !(event.copies ?? [event.id]).includes(e.id)), event]);
 
   const changeCalendar = (change) => {
     const next = { layout, fold, ...change };
@@ -91,28 +90,24 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
     setOpen({ draft: newForm({ day, now: currentTime, personId: people.length === 1 ? people[0] : null, ...more }) });
   };
 
-  const handleSaved = ({ item, deletedId }) => {
+  const handleSaved = ({ item, deleted }) => {
     setOpen(null);
-    if (deletedId) setCalendarEvents(prev => prev.filter(e => e.id !== deletedId && e.seriesId !== deletedId));
-    const saved = item && !item.recurrence ? toEvent(item, hubMembers) : null;
+    if (deleted) setCalendarEvents(prev => prev.filter(e => e.calendarId !== deleted.calendar || (e.googleId !== deleted.id && e.seriesId !== deleted.id)));
+    const saved = item && !item.recurrence ? toEvent(item, hubMembers, calendars ?? []) : null;
     if (saved) {
       put(saved);
       if (eventsFor([saved], people).length === 0) setPeople([]); // or it would seem to have vanished
     }
-    reload();
+    onChanged();
   };
 
   const moveTo = async (event, moved, canUndo) => {
     if (moving) return;
-    if (!googleToken) {
-      setToast({ text: "Google Calendar isn't connected right now, so this can't be moved." });
-      return;
-    }
     setMoving(true);
     setToast(null);
     put(moved);
     try {
-      await saveEvent(googleToken, { id: event.id, body: moveRequest(moved, TIME_ZONE) });
+      await saveEvent({ calendar: event.calendarId, id: event.googleId, body: moveRequest(moved, TIME_ZONE) });
       setToast({ text: `${moved.title}: ${describeWhen(moved)}`, undo: canUndo ? () => moveTo(moved, event, false) : undefined });
     } catch (error) {
       console.error("Failed to move the event:", error);
@@ -120,7 +115,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
       setToast({ text: saveProblem(error) });
     }
     setMoving(false);
-    reload();
+    onChanged();
   };
 
   const move = (step) => {
@@ -140,7 +135,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
 
   const togglePerson = (id) => setPeople(prev => (prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]));
 
-  const shownEvents = eventsFor(knownPeople(calendarEvents, hubMembers), people);
+  const shownEvents = eventsFor(mergeCopies(knownPeople(calendarEvents, hubMembers), hubMembers), people);
   const agendaDays = Array.from({ length: STEPS.agenda }, (_, i) => addDays(viewDate, i));
   const headings = {
     day: () => viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
@@ -217,7 +212,9 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
         <div className="calendar-status" role="status">
           {toast ? (
             <p>{toast.text}{toast.undo && <button onClick={toast.undo}>Undo</button>}</p>
-          ) : loadFailed && <p>Can't reach Google Calendar. Some events may be missing or out of date.</p>}
+          ) : calendars?.length === 0 ? (
+            <p>No calendar is connected yet.<button onClick={onConnect}>Connect one</button></p>
+          ) : problem && <p>{problem}</p>}
         </div>
       </div>
 
@@ -227,7 +224,7 @@ export default function GridView({ currentTime = new Date(), forecast, weatherPr
         </Dialog>
       )}
 
-      {open && <EventDialog {...open} members={hubMembers} token={googleToken} onClose={() => setOpen(null)} onSaved={handleSaved} />}
+      {open && <EventDialog {...open} members={hubMembers} calendars={calendars} onClose={() => setOpen(null)} onSaved={handleSaved} />}
     </div>
   );
 }

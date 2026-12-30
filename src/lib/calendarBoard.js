@@ -1,5 +1,5 @@
 // Sorts a day's events into the rows of the week, and folds everyone's work and school into one line each.
-import { addDays, inOrder, isBanner, isRoutineTitle, startOfDay, touchesDay } from './calendarDays.js';
+import { addDays, inOrder, isBanner, isRoutineTitle, startOfDay, touchesDay, whoIn } from './calendarDays.js';
 
 /** The parts of a day. Adding an event to one suggests `minutes` as its start. */
 export const PARTS = [
@@ -31,8 +31,8 @@ function toRoutine(personId, events) {
   return { personId, title: (main ?? named[0])?.title ?? 'Work or school', events, blocks, extra: main ? events.length - 1 : events.length };
 }
 
-/** Everything on one day. With `fold`, each person's work and school goes in `routines` instead of the parts of the day. */
-export function dayBoard(events, day, fold) {
+/** Everything on one day. With `fold`, each person's work and school goes in `routines` instead of the parts of the day, or only that of `person`. */
+export function dayBoard(events, day, fold, person) {
   const today = events.filter((event) => touchesDay(event, day)).sort(inOrder);
   const timed = today.filter((event) => !isBanner(event));
   const folded = fold ? timed.filter((event) => event.routine) : [];
@@ -40,7 +40,8 @@ export function dayBoard(events, day, fold) {
   const hour = (event) => (event.start < startOfDay(day) ? 0 : event.start.getHours());
   return {
     allDay: today.filter(isBanner),
-    routines: [...new Set(folded.map((event) => event.personId))].map((id) => toRoutine(id, folded.filter((event) => event.personId === id))),
+    routines: (person === undefined ? [...new Set(folded.flatMap(whoIn))] : [person])
+      .map((id) => [id, folded.filter((event) => whoIn(event).includes(id))]).filter(([, theirs]) => theirs.length > 0).map(([id, theirs]) => toRoutine(id, theirs)),
     plans,
     parts: PARTS.map(({ until }, i) => plans.filter((event) => hour(event) < until && hour(event) >= (PARTS[i - 1]?.until ?? 0))),
   };
@@ -51,8 +52,9 @@ export const inFamilyOrder = (routines, members) => [null, ...members.map(({ id 
 
 /** The events to draw in the hours: all but the folded ones, unless that person's line is open. */
 export const shownInHours = (events, board, isOpen) => {
-  const hidden = board.routines.filter(({ personId }) => !isOpen(personId)).flatMap((routine) => routine.events);
-  return events.filter((event) => !hidden.includes(event));
+  const eventsOf = (open) => board.routines.filter(({ personId }) => isOpen(personId) === open).flatMap((routine) => routine.events);
+  const [hidden, opened] = [eventsOf(false), eventsOf(true)];
+  return events.filter((event) => !hidden.includes(event) || opened.includes(event));
 };
 
 // "9" or "8:15" where clocks have 12 hours, and the usual "09:00" where they have 24

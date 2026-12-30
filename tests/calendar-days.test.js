@@ -174,9 +174,9 @@ test("Home's list keeps an overnight event, says when it ends, and finds what is
 })
 
 test('choosing people keeps the whole family’s events, and choosing nobody shows everything', () => {
-  const events = [{ personId: 'sam' }, { personId: 'leo' }, { personId: null }]
+  const events = [{ people: ['sam'] }, { people: ['leo'] }, { people: [] }]
   assert.equal(eventsFor(events, []).length, 3)
-  assert.deepEqual(eventsFor(events, ['sam']).map((e) => e.personId), ['sam', null])
+  assert.deepEqual(eventsFor(events, ['sam']).map((e) => e.people), [['sam'], []])
   assert.equal(eventsFor(events, ['sam', 'leo']).length, 3)
 })
 

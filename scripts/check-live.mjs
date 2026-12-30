@@ -17,12 +17,13 @@ const checks = {
   },
   // A made-up sign-in should be turned away, which takes a working server, its settings and Supabase
   'calendar access can be renewed': () => refusesStranger('/api/google-token'),
+  'calendars can be loaded': () => refusesStranger('/api/events'),
   'crash reports are accepted': () => refusesStranger('/api/report-error'),
 }
 
 async function refusesStranger(path) {
   const { status, text } = await get(path, { method: 'POST', headers: { Authorization: 'Bearer live-check' } })
-  if (text.includes('not_configured')) return 'a Google or Supabase setting is missing in Vercel'
+  if (text.includes('not_configured')) return 'a Google, Supabase or CALENDAR_KEY setting is missing or wrong in Vercel'
   return status === 401 ? null : `expected 401 and got ${status}`
 }
 

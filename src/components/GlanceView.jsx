@@ -16,7 +16,7 @@ function greeting(hour) {
 }
 
 /** Home: the scene and clock, with today or the forecast beside them. Asleep, only the scene stays. */
-export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, night, disconnected, hubMembers, googleToken, onSleep, onNavigate, onEventsChanged }) {
+export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, night, disconnected, hubMembers, calendars, onSleep, onNavigate, onEventsChanged, eventsNote, onConnect }) {
   const [showForecast, setShowForecast] = useState(false);
   const [openEvent, setOpenEvent] = useState(null);
   const lists = useToday(hubData?.id);
@@ -85,9 +85,9 @@ export default function GlanceView({ currentTime, forecast, weatherProblem, time
       <section ref={panelRef} className="glance-panel" aria-label={showForecast ? 'Weather' : 'Today and tomorrow'}>
         {showForecast
           ? <Forecast forecast={forecast} problem={weatherProblem} onClose={closeForecast} />
-          : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} timeZone={timeZone} weekStart={hubData?.week_starts_on} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
+          : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} unconnected={calendars?.length === 0} note={eventsNote} onConnect={onConnect} timeZone={timeZone} weekStart={hubData?.week_starts_on} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
       </section>
-      {openEvent && <EventDialog event={openEvent} members={hubMembers} token={googleToken} onClose={() => setOpenEvent(null)} onSaved={() => { setOpenEvent(null); onEventsChanged(); }} />}
+      {openEvent && <EventDialog event={openEvent} members={hubMembers} calendars={calendars} onClose={() => setOpenEvent(null)} onSaved={() => { setOpenEvent(null); onEventsChanged(); }} />}
     </div>
   );
 }

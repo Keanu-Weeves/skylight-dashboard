@@ -1,0 +1,20 @@
+.google-account header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.google-account h3 { min-width: 0; overflow-wrap: anywhere; }
+.google-account ul { display: grid; margin: 0; padding: 0; list-style: none; }
+
+.calendar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.calendar-name b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.calendar-name small { color: var(--muted); }
+.calendar-row .segment button { padding: 0 0.8rem; }
+.calendar-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.6rem; }
+.calendar-choices > label { display: flex; align-items: center; gap: 0.7rem; }
+.calendar-choices > label > span { color: var(--muted); }
+.calendar-choices select { min-height: 2.75rem; padding: 0 0.8rem; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--bg); color: var(--ink); }
+
+.account-leave { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; margin: 0.4rem 0 1rem; padding: 0.9rem 1rem; border-radius: 1rem; background: var(--raised); }
+.account-leave p { flex: 1 1 16rem; margin: 0; }
+.connected-note { margin: 0; padding: 0.8rem 1rem; border-radius: 1rem; background: var(--raised); }
+
+@media (max-width: 480px) {
+  .calendar-row { grid-template-columns: minmax(0, 1fr); }
+}
