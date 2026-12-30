@@ -170,3 +170,30 @@ export function describeWhen({ start, end, allDay }) {
   if (allDay) return `${day(start)}${sameDay ? '' : ` – ${day(lastDay)}`}, all day`;
   return `${day(start)}, ${formatTime(start)} – ${sameDay ? '' : `${day(end)}, `}${formatTime(end)}`;
 }
+
+/** The event that's on now or comes next. All-day events and long trips don't count, as they would hide everything else. */
+export const nextEvent = (events, now) => events.find((e) => !isBanner(e) && e.end > now);
+
+/** Today and tomorrow for Home. `next` is what's on now or coming up, and `earlier` counts the finished events left out. */
+export function agenda(events, now) {
+  const on = (day) => {
+    const touching = events.filter((e) => touchesDay(e, day)).sort(inOrder);
+    return [...touching.filter(isBanner), ...touching.filter((e) => !isBanner(e))];
+  };
+  const today = on(startOfDay(now));
+  const finished = today.filter((e) => e.end <= now);
+  const earlier = Math.max(0, finished.length - 1); // the latest stays, crowding out nothing still to come
+  return {
+    today: today.filter((e) => !finished.slice(0, earlier).includes(e)),
+    tomorrow: on(addDays(now, 1)),
+    next: nextEvent(today, now),
+    earlier,
+  };
+}
+
+/** An event's time in the list for one day. */
+export function agendaLabel(event, day) {
+  const [from, to] = [startOfDay(day), addDays(day, 1)];
+  if (event.allDay || (event.start <= from && event.end >= to)) return 'All day';
+  return event.start < from ? `Until ${formatTime(event.end)}` : formatTime(event.start);
+}

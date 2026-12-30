@@ -1,0 +1,42 @@
+import { addDays, agendaLabel } from '../lib/calendarDays';
+import { toneStyle } from '../lib/look';
+import { isDone } from '../lib/routines';
+
+const MOST_TOMORROW = 4;
+
+/** Today and tomorrow, beside the scene. */
+export default function Plan({ agenda, now, lists, timeZone, onOpenEvent, onNavigate }) {
+  const row = (event, day) => {
+    const isNext = day === now && event === agenda.next;
+    const past = event.end <= now;
+    return (
+      <button key={event.id} className={`plan-row ${isNext ? 'next' : ''} ${past ? 'past' : ''}`} style={isNext ? toneStyle(event.tone) : undefined} onClick={() => onOpenEvent(event)}>
+        <time>{agendaLabel(event, day)}</time>
+        <b>{event.title}</b>
+        {isNext ? event.start <= now && <span>Now</span> : <i style={{ background: event.tone === null ? 'var(--muted)' : `var(--person-${event.tone}-mark)` }}></i>}
+      </button>
+    );
+  };
+
+  const dinners = lists.meals?.filter((meal) => meal.day_of_week === now.toLocaleDateString('en-US', { weekday: 'short' })).map((meal) => meal.title);
+  const left = lists.tasks?.filter((task) => !isDone(task, now, timeZone)).length;
+  const more = (agenda?.tomorrow.length ?? 0) - MOST_TOMORROW;
+
+  return (
+    <>
+      <h2>Today</h2>
+      {!agenda && <p className="plan-empty">Checking your calendar…</p>}
+      {agenda?.earlier > 0 && <p className="plan-empty">{agenda.earlier} finished earlier</p>}
+      {agenda?.today.map((event) => row(event, now))}
+      {agenda?.today.length === 0 && <p className="plan-empty">Nothing on the calendar</p>}
+      <h2>Tomorrow</h2>
+      {agenda?.tomorrow.slice(0, MOST_TOMORROW).map((event) => row(event, addDays(now, 1)))}
+      {agenda?.tomorrow.length === 0 && <p className="plan-empty">Nothing on the calendar</p>}
+      {more > 0 && <button className="plan-more" onClick={() => onNavigate('calendar')}>{more} more</button>}
+      <div className="plan-foot">
+        {dinners && <button onClick={() => onNavigate('kitchen')}><span>On the menu</span><strong>{dinners.join(', ') || 'Not planned yet'}</strong></button>}
+        {lists.tasks && <button onClick={() => onNavigate('tasks')}><span>Tasks</span><strong>{left ? `${left} left to do` : 'All done'}</strong></button>}
+      </div>
+    </>
+  );
+}

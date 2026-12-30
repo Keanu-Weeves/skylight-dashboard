@@ -78,6 +78,9 @@ test('damaged or outdated saved looks fall back to the defaults', () => {
   for (const bad of [null, '', '{', 'null', '7', '"x"', '[]', '{"theme":"toString","mode":1,"scene":"__proto__"}', '{"theme":["ember"],"scene":{}}']) {
     assert.deepEqual(readLook(bad), DEFAULT_LOOK, String(bad))
   }
+  assert.deepEqual(readLook('{"sleep":0,"asleep":"scene"}'), { ...DEFAULT_LOOK, sleep: 0, asleep: 'scene' })
+  assert.deepEqual(readLook('{"sleep":"5","asleep":["scene"]}'), DEFAULT_LOOK)
+  assert.deepEqual(readLook('{"sleep":-1}'), DEFAULT_LOOK)
   assert.deepEqual(readLook('{"theme":"linen","mode":"dark","scene":"gone"}'), { ...DEFAULT_LOOK, theme: 'linen', mode: 'dark' })
 })
 

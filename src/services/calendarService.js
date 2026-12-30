@@ -1,4 +1,4 @@
-import { toEvent } from '../lib/calendarDays';
+import { startOfDay, toEvent } from '../lib/calendarDays';
 
 const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
@@ -11,10 +11,10 @@ async function fetchEvents(providerToken, params, members) {
   return (data.items || []).map((item) => toEvent(item, members)).filter(Boolean);
 }
 
-// Used by App.jsx to feed the GlanceView
-export async function fetchUpcomingCalendarEvents(providerToken, members = []) {
+// Used by App.jsx to feed Home: everything today, and what's next even if that's days away
+export async function fetchHomeEvents(providerToken, members = []) {
   if (!providerToken) return [];
-  return fetchEvents(providerToken, { timeMin: new Date().toISOString(), maxResults: 8 }, members);
+  return fetchEvents(providerToken, { timeMin: startOfDay(new Date()).toISOString(), maxResults: 100 }, members);
 }
 
 // Used by GridView.jsx to pull the full calendar blocks

@@ -1,10 +1,12 @@
-import { useState, useEffect, useLayoutEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
-import { fetchUpcomingCalendarEvents } from './services/calendarService';
+import { fetchHomeEvents } from './services/calendarService';
 import { signInWithGoogle, useGoogleToken } from './services/googleAuth';
 import { fetchHub } from './services/hubService';
-import { fetchLocalWeather } from './services/weatherService';
+import { useWeather } from './services/useWeather';
+import { useSleep } from './lib/useSleep';
+import { forecastView } from './lib/weather';
 import { isDark } from './lib/look';
 import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStorage';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,7 +32,7 @@ export default function App() {
   const [hubState, setHubState] = useState({}); // { userId, status: 'ready' | 'setup' | 'unreachable', hub, members }
   const [attempt, setAttempt] = useState(0); // going up tries to connect again
   const [showSettings, setShowSettings] = useState(false);
-  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState(null); // null until they load
   const { googleToken, needsReconnect } = useGoogleToken(session);
 
   const userId = session?.user?.id;
@@ -46,17 +48,36 @@ export default function App() {
 
   // --- GLOBAL SHARED STATE ---
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [weatherData, setWeatherData] = useState(null);
+  const { weather, problem: weatherProblem } = useWeather(hubData?.weather_location, Boolean(hubData));
+  const minute = Math.floor(currentTime / 60000); // the forecast is too much work to repeat every second
+  const forecast = useMemo(() => forecastView(weather, new Date(minute * 60000)), [weather, minute]);
 
   // --- LOOK (kept on this screen only) ---
   const [look, setLook] = useState(loadLook);
   const [showLook, setShowLook] = useState(false);
-  const [sun, setSun] = useState(loadSun); // the last known sunrise and sunset, kept if the weather can't be loaded
+  const [savedSun] = useState(loadSun); // the last known sunrise and sunset, for when the weather can't be loaded
+  const sun = weather?.sunrise != null ? weather : savedSun;
   const dark = isDark(look, currentTime, sun, sun?.timeZone);
   useLayoutEffect(() => applyLook(look.theme, dark), [look.theme, dark]);
 
   useEffect(() => saveLook(look), [look]);
+  useEffect(() => {
+    if (weather?.sunrise != null) saveSun({ sunrise: weather.sunrise, sunset: weather.sunset, timeZone: weather.timeZone });
+  }, [weather]);
   const changeLook = (change) => setLook((was) => ({ ...was, ...change }));
+
+  const handleNavigate = (screen) => {
+    const targetIndex = screens.indexOf(screen);
+    if (targetIndex === currentIndex) return;
+    setDirection(targetIndex > currentIndex ? 1 : -1);
+    setCurrentIndex(targetIndex);
+  };
+
+  const [asleep, sleepNow] = useSleep(look.sleep, hubStatus === 'ready' && !connectionFailure, () => {
+    handleNavigate('home');
+    setShowLook(false);
+    setShowSettings(false);
+  });
 
   // Listen for sign-ins / sign-outs
   useEffect(() => {
@@ -114,7 +135,7 @@ export default function App() {
     let active = true;
     async function loadEvents() {
       try {
-        const events = await fetchUpcomingCalendarEvents(googleToken, hubMembers);
+        const events = await fetchHomeEvents(googleToken, hubMembers);
         if (active) setUpcomingEvents(events);
       } catch (error) {
         console.error("Failed to fetch calendar events:", error); // The last events stay on screen
@@ -127,25 +148,6 @@ export default function App() {
       clearInterval(eventsInterval);
     };
   }, [googleToken, hubMembers]);
-
-  // --- FETCH LIVE WEATHER ---
-  useEffect(() => {
-    async function loadWeather() {
-      if (hubData?.weather_location) {
-        const liveWeather = await fetchLocalWeather(hubData.weather_location);
-        setWeatherData(liveWeather);
-        if (liveWeather.sun) {
-          setSun(liveWeather.sun);
-          saveSun(liveWeather.sun);
-        }
-      }
-    }
-    loadWeather();
-    
-    // Refresh weather every 30 minutes so it stays accurate
-    const weatherInterval = setInterval(loadWeather, 30 * 60 * 1000);
-    return () => clearInterval(weatherInterval);
-  }, [hubData?.weather_location]);
 
   // --- SWIPE ANIMATION LOGIC ---
   const slideVariants = {
@@ -166,18 +168,25 @@ export default function App() {
     }
   };
 
-  const handleNavigate = (screen) => {
-    const targetIndex = screens.indexOf(screen);
-    if (targetIndex === currentIndex) return;
-    setDirection(targetIndex > currentIndex ? 1 : -1);
-    setCurrentIndex(targetIndex);
-  };
-
   const screen = screens[currentIndex];
   const renderScreen = () => {
-    if (screen === 'home') return <GlanceView currentTime={currentTime} weatherData={weatherData} hubData={hubData} upcomingEvents={upcomingEvents} scene={look.scene} />;
-    if (screen === 'calendar') return <GridView currentTime={currentTime} weatherData={weatherData} hubData={hubData} hubMembers={hubMembers} googleToken={googleToken} />;
-    return <TaskView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={weatherData?.timeZone} />;
+    if (screen === 'home') return (
+      <GlanceView
+        currentTime={currentTime}
+        forecast={forecast}
+        weatherProblem={weatherProblem}
+        timeZone={sun?.timeZone}
+        hubData={hubData}
+        events={upcomingEvents}
+        look={look}
+        asleep={asleep}
+        disconnected={needsReconnect}
+        onSleep={sleepNow}
+        onNavigate={handleNavigate}
+      />
+    );
+    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} />;
+    return <TaskView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
   };
 
   // --- APP ROUTER ---
@@ -208,7 +217,7 @@ export default function App() {
 
   // Logged in & Hub Setup, Render the swipeable hub
   return (
-    <div className="app-container">
+    <div className={`app-container ${asleep ? 'asleep' : ''}`}>
       <Menu
         screen={screen}
         onNavigate={handleNavigate}
@@ -233,7 +242,7 @@ export default function App() {
       )}
 
       <main className="stage">
-        {needsReconnect && (
+        {needsReconnect && !asleep && (
           <button className="reconnect-btn" onClick={signInWithGoogle}>
             Calendar disconnected. Tap to reconnect Google.
           </button>

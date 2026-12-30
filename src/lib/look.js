@@ -92,7 +92,10 @@ export const SCENE_GROUPS = [
   { name: 'Simple', scenes: ['day', 'none'] },
 ];
 
-export const DEFAULT_LOOK = { mode: 'auto', theme: 'ember', scene: 'hearth' };
+// Minutes without a touch before Home shows just the scene. 0 is never.
+export const SLEEP_AFTER = [1, 5, 15, 0];
+
+export const DEFAULT_LOOK = { mode: 'auto', theme: 'ember', scene: 'hearth', sleep: 5, asleep: 'clock' };
 
 /** The look saved on this screen. Anything missing or no longer offered goes back to the default. */
 export function readLook(text) {
@@ -103,6 +106,8 @@ export function readLook(text) {
     mode: ['light', 'dark', 'auto'].includes(saved?.mode) ? saved.mode : DEFAULT_LOOK.mode,
     theme: has(THEMES, saved?.theme) ? saved.theme : DEFAULT_LOOK.theme,
     scene: has(SCENES, saved?.scene) ? saved.scene : DEFAULT_LOOK.scene,
+    sleep: SLEEP_AFTER.includes(saved?.sleep) ? saved.sleep : DEFAULT_LOOK.sleep,
+    asleep: ['clock', 'scene'].includes(saved?.asleep) ? saved.asleep : DEFAULT_LOOK.asleep,
   };
 }
 

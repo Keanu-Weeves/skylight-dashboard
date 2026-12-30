@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import {
-  addMonths, bannerLayout, dateKey, describeWhen, findMember, formatTime, monthEvents, monthWeeks, timedLayout, toEvent, upcomingLabel, weekDays, weekLabel,
+  addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, findMember, formatTime, monthEvents, monthWeeks, nextEvent, timedLayout, toEvent, upcomingLabel, weekDays, weekLabel,
 } from '../src/lib/calendarDays.js'
 
 const zone = (name) => { process.env.TZ = name }
@@ -159,4 +159,26 @@ test('details describe all-day, overnight and ordinary events', () => {
   assert.equal(describeWhen(allDay('b', '2026-12-30', '2027-01-02')), 'Wed, Dec 30 – Fri, Jan 1, all day')
   assert.equal(describeWhen(timed('c', on(2026, 12, 29, 9), on(2026, 12, 29, 10))), `Tue, Dec 29, ${formatTime(on(2026, 12, 29, 9))} – ${formatTime(on(2026, 12, 29, 10))}`)
   assert.equal(describeWhen(timed('d', on(2027, 1, 2, 22), on(2027, 1, 3, 4))), `Sat, Jan 2, ${formatTime(on(2027, 1, 2, 22))} – Sun, Jan 3, ${formatTime(on(2027, 1, 3, 4))}`)
+})
+
+test("Home's list keeps an overnight event, says when it ends, and finds what is next", () => {
+  const timed = (title, start, end) => toEvent({ id: title, summary: title, start: { dateTime: `${start}:00-05:00` }, end: { dateTime: `${end}:00-05:00` } })
+  const events = [
+    timed('Flight', '2026-12-29T22:00', '2026-12-30T04:00'), allDay('Trash day', '2026-12-30', '2026-12-31'), allDay('Yesterday', '2026-12-29', '2026-12-30'),
+    timed('School', '2026-12-30T07:45', '2026-12-30T08:15'), timed('Call', '2026-12-30T09:00', '2026-12-30T10:00'), timed('Swim', '2026-12-30T16:00', '2026-12-30T17:00'),
+    timed('Midnight', '2026-12-31T00:00', '2026-12-31T01:00'), timed('Trip', '2026-12-29T09:00', '2027-01-02T15:00'),
+  ]
+  const now = new Date('2026-12-30T09:30:00-05:00')
+  const { today, tomorrow, next, earlier } = agenda(events, now)
+  assert.deepEqual(today.map((e) => e.title), ['Trip', 'Trash day', 'School', 'Call', 'Swim'])
+  assert.equal(earlier, 1) // the flight, which was the first to end
+  assert.equal(next.title, 'Call')
+  assert.deepEqual(tomorrow.map((e) => e.title), ['Trip', 'Midnight'])
+  const label = (title) => agendaLabel(events.find((e) => e.title === title), now)
+  assert.deepEqual(['Trip', 'Trash day', 'Flight', 'Swim'].map(label), ['All day', 'All day', 'Until 4:00 AM', '4:00 PM'].map((t) => t.replace(' ', formatTime(now).match(/\s/)[0])))
+  // What's next skips the trip, even when it's days away
+  assert.equal(nextEvent(events, now).title, 'Call')
+  assert.equal(nextEvent(events, new Date('2026-12-30T18:00:00-05:00')).title, 'Midnight')
+  assert.equal(nextEvent([], now), undefined)
+  assert.deepEqual(agenda([], now), { today: [], tomorrow: [], next: undefined, earlier: 0 })
 })

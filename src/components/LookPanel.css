@@ -21,6 +21,9 @@
 .look-panel h3 { font-weight: 500; font-size: 1rem; margin: 1.5rem 0 0.6rem; }
 .look-panel h4 { font-weight: 400; font-size: 0.95rem; color: var(--muted); margin: 0.9rem 0 0.4rem; }
 
+.segment.compact button { padding: 0 0.4rem; }
+.segment.compact + .segment.compact { margin-top: 0.6rem; }
+
 .look-grid { display: grid; align-items: start; gap: 0.7rem; }
 .look-grid.themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .look-grid.scenes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
