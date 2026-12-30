@@ -13,7 +13,7 @@ Swipe between four screens, or use the menu:
 | Screen       | What's on it                                                                           |
 | ------------ | -------------------------------------------------------------------------------------- |
 | **Home**     | A scene you choose with the time and weather, beside today, tomorrow and dinner        |
-| **Calendar** | Day, week and month views, new events, and a 7-day forecast                            |
+| **Calendar** | Day, week, month and agenda views, a filter for each person, and a 7-day forecast      |
 | **Tasks**    | One-off, daily, weekly and monthly tasks, for everyone or one person                   |
 | **Kitchen**  | A weekly menu, and a grocery list grouped by category                                  |
 
@@ -21,8 +21,8 @@ Swipe between four screens, or use the menu:
 - **Scenes set the mood.** Choose a fireplace, a starry sky, a snowfall, a bright beach or soft moving color, or let the scene follow the time of day.
 - **It rests when you do.** After a few minutes without a touch, the screen fades to the scene. The first tap only wakes it.
 - **The forecast is a tap away.** The next 12 hours, seven days, weather alerts, and sunrise and sunset, for towns in the United States.
-- **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
-- **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
+- **Google Calendar stays in charge.** Add, edit, repeat, drag and delete events here, and each change is saved straight to your primary calendar.
+- **Every event has a person.** HearthOS saves who an event is for inside the Google event, and adds their name to its title in Google Calendar. For events added elsewhere it goes by the name, so "Dentist - Sam" takes Sam's color.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
 - **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones on Sunday and monthly ones on the 1st.
 - **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
@@ -83,7 +83,7 @@ Never add `VITE_` to the Google names. Vite puts anything with that prefix in th
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server function, the database script, when tasks reset, where calendar events are placed, and whether text is readable in every theme.
+Run the tests with `npm test`. They cover the server function, the database script, when tasks reset, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
 
 ### Tables
 

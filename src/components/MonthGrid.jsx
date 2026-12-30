@@ -23,8 +23,8 @@ export default function MonthGrid({ date, events, now, onSelect, onOpenDay }) {
     const dayEvents = monthEvents(events, day);
     const shown = dayEvents.length > fits ? dayEvents.slice(0, fits - 1) : dayEvents;
     return (
-      <div key={dateKey(day)} className={`month-day ${dateKey(day) === dateKey(now) ? 'is-today' : ''}`}>
-        <span className="day-number">{day.getDate()}</span>
+      <div key={dateKey(day)} className={`month-day ${dateKey(day) === dateKey(now) ? 'is-today' : ''}`} onClick={(e) => { if (!e.target.closest('button')) onOpenDay(day); }}>
+        <button className="day-number" aria-label={`Open ${day.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`} onClick={() => onOpenDay(day)}>{day.getDate()}</button>
         <div className="day-events-container">
           {shown.map((event) => (
             <button key={event.id} className="calendar-event-pill" style={toneStyle(event.tone)} onClick={() => onSelect(event)}>

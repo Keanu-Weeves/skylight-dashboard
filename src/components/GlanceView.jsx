@@ -16,7 +16,7 @@ function greeting(hour) {
 }
 
 /** Home: the scene and clock, with today or the forecast beside them. Asleep, only the scene stays. */
-export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, disconnected, onSleep, onNavigate }) {
+export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, disconnected, hubMembers, googleToken, onSleep, onNavigate, onEventsChanged }) {
   const [showForecast, setShowForecast] = useState(false);
   const [openEvent, setOpenEvent] = useState(null);
   const lists = useToday(hubData?.id);
@@ -80,7 +80,7 @@ export default function GlanceView({ currentTime, forecast, weatherProblem, time
           ? <Forecast forecast={forecast} problem={weatherProblem} onClose={closeForecast} />
           : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} timeZone={timeZone} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
       </section>
-      {openEvent && <EventDialog event={openEvent} onClose={() => setOpenEvent(null)} />}
+      {openEvent && <EventDialog event={openEvent} members={hubMembers} token={googleToken} onClose={() => setOpenEvent(null)} onSaved={() => { setOpenEvent(null); onEventsChanged(); }} />}
     </div>
   );
 }

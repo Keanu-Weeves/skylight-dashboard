@@ -111,6 +111,14 @@ fieldset { border: 0; min-width: 0; }
   user-select: text;
 }
 
+/* An on and off switch */
+.switch { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+.switch input { appearance: none; position: relative; width: 3.2rem; height: 1.9rem; border-radius: 1rem; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--muted); cursor: pointer; transition: background 0.2s; }
+.switch input::before { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--muted); transform: scale(0.75); transition: transform 0.2s; }
+.switch input:checked { background: var(--accent); box-shadow: none; }
+.switch input:checked::before { background: var(--on-accent); transform: translateX(1.3rem); }
+.switch input:disabled { opacity: 0.5; }
+
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.8rem; }
 
 @media (prefers-reduced-motion: reduce) {
