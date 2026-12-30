@@ -5,10 +5,12 @@
 
 /* Swiping sideways changes screens. Lists inside still scroll up and down by touch. */
 .screen-wrapper { position: absolute; inset: 0; touch-action: none; }
-.scene-content, .lists-screen, .time-grid, .all-day-events { touch-action: pan-y; }
+.scene-content, .glance, .glance-panel, .lists-screen, .time-grid, .all-day-events { touch-action: pan-y; }
 
 /* --- MENU --- */
 .menu { flex: none; width: 6rem; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1.6rem 0 1.2rem; overflow-y: auto; scrollbar-width: none; }
+.menu { transition: margin 0.9s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.4s, visibility 0.4s; }
+.app-container.asleep .menu { margin-left: -6rem; opacity: 0; visibility: hidden; }
 .menu img { width: 3rem; height: 3rem; border-radius: 0.8rem; margin-bottom: 1.2rem; flex: none; }
 
 .menu-item {
@@ -48,6 +50,7 @@
 @media (max-width: 860px) {
   .app-container { flex-direction: column-reverse; }
   .menu { width: 100%; flex-direction: row; justify-content: space-around; gap: 0; padding: 0.4rem 0.3rem; border-top: 1px solid var(--line); background: var(--surface); }
+  .app-container.asleep .menu { display: none; }
   .menu img { display: none; }
   .menu-item { flex: 1; width: auto; padding: 0.45rem 0; font-size: 0.75rem; }
   .menu-end { margin: 0; }

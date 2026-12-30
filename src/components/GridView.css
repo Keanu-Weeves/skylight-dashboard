@@ -76,20 +76,6 @@
 .event-heading i { flex: none; width: 1rem; height: 1rem; border-radius: 50%; }
 .dialog > footer { margin-top: 1.4rem; }
 
-.forecast-header { display: flex; justify-content: space-between; align-items: center; }
-.forecast-now { display: flex; align-items: center; gap: 1.2rem; margin: 0.6rem 0 1.4rem; }
-.forecast-now .icon { width: 4rem; height: 4rem; stroke-width: 1; }
-.forecast-now strong { font-weight: 200; font-size: 5rem; line-height: 1; letter-spacing: -0.05em; }
-.forecast-now p { color: var(--muted); }
-.forecast-days { display: grid; grid-template-columns: repeat(7, minmax(4.5rem, 1fr)); gap: 0.4rem; overflow-x: auto; scrollbar-width: none; }
-.forecast-days button { display: grid; justify-items: center; gap: 0.35rem; padding: 0.9rem 0; border-radius: 1rem; }
-.forecast-days [aria-pressed='true'] { background: var(--raised); }
-.forecast-days span, .forecast-hours span { color: var(--muted); }
-.forecast-days b, .forecast-hours b { font-weight: 500; }
-.dialog.wide h3 { margin: 1.4rem 0 0.6rem; }
-.forecast-hours { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.6rem; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.forecast-hours div { flex: none; display: grid; justify-items: center; gap: 0.4rem; min-width: 4rem; }
-
 @media (max-width: 1180px) {
   .period h1 { font-size: 1.7rem; }
   .calendar-people { display: none; }

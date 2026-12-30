@@ -1,6 +1,10 @@
-import { upcomingLabel } from '../lib/calendarDays';
-import { PERSON_COLORS, sceneAt } from '../lib/look';
+import { useEffect, useRef, useState } from 'react';
+import { agenda, nextEvent, upcomingLabel } from '../lib/calendarDays';
+import { useToday } from '../services/useToday';
+import EventDialog from './EventDialog';
+import Forecast from './Forecast';
 import Icon from './Icon';
+import Plan from './Plan';
 import Scene from './Scene';
 import './GlanceView.css';
 
@@ -11,51 +15,72 @@ function greeting(hour) {
   return 'Good night';
 }
 
-export default function GlanceView({ currentTime, weatherData, hubData, upcomingEvents = [], scene }) {
-  const [clock, half] = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).split(/\s/);
-  const date = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  const comingUp = upcomingEvents.filter((event) => event.end > currentTime).slice(0, 4);
-  const forecast = weatherData?.forecast?.slice(0, 3) ?? [];
+/** Home: the scene and clock, with today or the forecast beside them. Asleep, only the scene stays. */
+export default function GlanceView({ currentTime, forecast, weatherProblem, timeZone, hubData, events, look, asleep, disconnected, onSleep, onNavigate }) {
+  const [showForecast, setShowForecast] = useState(false);
+  const [openEvent, setOpenEvent] = useState(null);
+  const lists = useToday(hubData?.id);
+  const panelRef = useRef(null);
+  const weatherRef = useRef(null);
 
-  // Marks take their shade from the scene behind them, which can be dark in light mode
-  const { tone: sceneTone } = sceneAt(scene, currentTime);
-  const markColor = ({ tone }) => {
-    if (tone == null) return 'currentColor';
-    return sceneTone ? PERSON_COLORS[tone][sceneTone][1] : `var(--person-${tone}-mark)`;
+  // Waking always starts from today
+  const [wasAsleep, setWasAsleep] = useState(asleep);
+  if (asleep !== wasAsleep) {
+    setWasAsleep(asleep);
+    setShowForecast(false);
+    setOpenEvent(null);
+  }
+
+  // On a phone the panel is below the scene, so bring it up
+  useEffect(() => {
+    if (showForecast) panelRef.current.scrollIntoView({ block: 'nearest' });
+    panelRef.current.scrollTop = 0;
+  }, [showForecast]);
+
+  const closeForecast = () => {
+    setShowForecast(false);
+    weatherRef.current.focus();
   };
 
+  const [clock, half] = currentTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).split(/\s/);
+  const date = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const upcoming = events && nextEvent(events, currentTime);
+  const hello = `${greeting(currentTime.getHours())}, ${hubData?.family_name || 'Our'} family`;
+  const upcomingLine = upcoming && (upcoming.start <= currentTime ? `Now: ${upcoming.title}` : `Next: ${upcoming.title}, ${upcomingLabel(upcoming, currentTime)}`);
+  const sceneOnly = asleep && look.asleep === 'scene' && look.scene !== 'none'; // with no scene, that would be a blank screen
+
   return (
-    <div className="glance">
-      <Scene id={scene} now={currentTime}>
+    <div className={`glance ${asleep ? 'asleep' : ''} ${sceneOnly ? 'scene-only' : ''}`}>
+      <Scene id={look.scene} now={currentTime}>
         <div className="glance-top">
           <p className="glance-date">{date}</p>
-          <section className="glance-weather" aria-label="Weather">
-            <p className="glance-now"><Icon name={weatherData?.condition || 'cloud'} />{weatherData?.temp || '--°'}</p>
-            <p>Feels like {weatherData?.feelsLike || '--°'}{hubData?.weather_location && ` in ${hubData.weather_location}`}</p>
-            {forecast.map((day, i) => (
-              <p key={day.day} className="glance-day">
-                <span>{i === 0 ? 'Today' : day.day}</span><Icon name={day.icon} /><b>{day.max}</b><span>{day.min}</span>
-              </p>
-            ))}
-          </section>
+          <button
+            ref={weatherRef}
+            className="glance-weather"
+            aria-expanded={showForecast}
+            aria-label={forecast ? `${forecast.temp} degrees. ${forecast.alerts[0]?.text ?? ''} Show the forecast` : 'Show the forecast'}
+            onClick={() => setShowForecast((open) => !open)}
+          >
+            <span className="glance-now"><Icon name={forecast?.icon ?? 'cloud'} />{forecast ? `${forecast.temp}°` : '--°'}</span>
+            {forecast?.alerts[0] && <span className="glance-alert">{forecast.alerts[0].text}</span>}
+          </button>
         </div>
-
         <div className="glance-bottom">
           <div>
             <h1 className="glance-clock">{clock}<small>{half}</small></h1>
-            <p className="glance-greeting">{greeting(currentTime.getHours())}, {hubData?.family_name || 'Our'} family</p>
+            <p className="glance-greeting">{(asleep && upcomingLine) || hello}</p>
           </div>
-          <section className="glance-next">
-            <h2>Coming up</h2>
-            {comingUp.map((event) => (
-              <p key={event.id}>
-                <i style={{ background: markColor(event) }}></i><b>{event.title}</b><span>{upcomingLabel(event, currentTime)}</span>
-              </p>
-            ))}
-            {comingUp.length === 0 && <p className="glance-clear">Nothing on the calendar</p>}
-          </section>
+          {asleep
+            ? <p className={`glance-wake ${disconnected ? 'stays' : ''}`}>{disconnected ? 'Calendar disconnected. Tap to wake.' : 'Tap anywhere to wake'}</p>
+            : <button className="glance-sleep" onClick={onSleep}><Icon name="expand" />Just the scene</button>}
         </div>
       </Scene>
+      <section ref={panelRef} className="glance-panel" aria-label={showForecast ? 'Weather' : 'Today and tomorrow'}>
+        {showForecast
+          ? <Forecast forecast={forecast} problem={weatherProblem} onClose={closeForecast} />
+          : <Plan agenda={events && agenda(events, currentTime)} now={currentTime} lists={lists} timeZone={timeZone} onOpenEvent={setOpenEvent} onNavigate={onNavigate} />}
+      </section>
+      {openEvent && <EventDialog event={openEvent} onClose={() => setOpenEvent(null)} />}
     </div>
   );
 }

@@ -8,17 +8,16 @@
   --on-scene-dark: #ffffff;
   --on-scene-light: #1f1a16;
   --scene-shade:
-    radial-gradient(ellipse 44rem 32rem at 100% 0, rgba(0, 0, 0, 0.78), transparent),
-    radial-gradient(ellipse 50rem 30rem at 100% 100%, rgba(0, 0, 0, 0.72), transparent),
+    radial-gradient(ellipse 34rem 20rem at 100% 0, rgba(0, 0, 0, 0.7), transparent),
     linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.12) 34%, rgba(0, 0, 0, 0.12) 46%, rgba(0, 0, 0, 0.78));
   --scene-light: #f4efe8;
   --scene-shade-light:
-    radial-gradient(ellipse 46rem 30rem at 100% 0, rgba(255, 255, 255, 0.85), transparent),
-    radial-gradient(ellipse 52rem 30rem at 100% 100%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(ellipse 34rem 20rem at 100% 0, rgba(255, 255, 255, 0.8), transparent),
     linear-gradient(rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.3) 36%, rgba(255, 255, 255, 0.36) 48%, rgba(255, 255, 255, 0.86));
   --scene-text-shadow-light: 0 0 0.6rem rgba(255, 255, 255, 0.75);
   --scene-text-shadow: 0 1px 0.4rem rgba(0, 0, 0, 0.6);
-  --on-scene-line: rgba(128, 128, 128, 0.45);
+  --scene-button: rgba(0, 0, 0, 0.45);
+  --scene-button-light: rgba(255, 255, 255, 0.6);
 
   /* Everything is sized in rem, so it all grows together on a large wall display */
   font-size: clamp(16px, 0.5vw + 10px, 24px);
@@ -93,7 +92,6 @@ button:disabled { opacity: 0.55; cursor: default; }
   box-shadow: var(--lifted), 0 0 0 1px var(--line);
 }
 
-.dialog.wide { width: min(56rem, 100%); }
 .dialog:focus { outline: none; }
 .dialog form { display: grid; gap: 1.2rem; margin-top: 1.2rem; }
 .dialog footer { display: flex; justify-content: flex-end; gap: 0.6rem; }

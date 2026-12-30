@@ -12,13 +12,15 @@ Swipe between four screens, or use the menu:
 
 | Screen       | What's on it                                                                           |
 | ------------ | -------------------------------------------------------------------------------------- |
-| **Home**     | The time, weather and next few events, over a scene you choose                         |
+| **Home**     | A scene you choose with the time and weather, beside today, tomorrow and dinner        |
 | **Calendar** | Day, week and month views, new events, and a 7-day forecast                            |
 | **Tasks**    | One-off, daily, weekly and monthly tasks, for everyone or one person                   |
 | **Kitchen**  | A weekly menu, and a grocery list grouped by category                                  |
 
 - **Every screen has its own look.** Pick from six themes, each in light and dark, or let Auto go dark at sunset. The choice is saved on that device, so the kitchen display can be light while a tablet is dark.
 - **Scenes set the mood.** Choose a fireplace, a starry sky, a snowfall, a bright beach or soft moving color, or let the scene follow the time of day.
+- **It rests when you do.** After a few minutes without a touch, the screen fades to the scene. The first tap only wakes it.
+- **The forecast is a tap away.** The next 12 hours, seven days, weather alerts, and sunrise and sunset, for towns in the United States.
 - **Google Calendar stays in charge.** Events are read from your primary calendar, and new ones are saved straight back to it.
 - **Events are matched to people by name.** "Dentist - Sam" takes Sam's color with no extra setup.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
@@ -30,7 +32,7 @@ Swipe between four screens, or use the menu:
 - **React** and **Vite** for the app
 - **Supabase** for sign-in, the database and live updates
 - **Google Calendar API** for events
-- **Open-Meteo** for weather
+- **National Weather Service API** for forecasts and alerts, and **Open-Meteo** to find a town by name
 - **Framer Motion** for swiping between screens
 
 ## Run it yourself

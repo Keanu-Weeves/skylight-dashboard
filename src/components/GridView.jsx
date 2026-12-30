@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { fetchGridEvents, createGoogleEvent } from '../services/calendarService';
-import { addDays, addMonths, dateKey, describeWhen, startOfDay, toEvent, weekDays, weekLabel } from '../lib/calendarDays';
-import { toneStyle } from '../lib/look';
+import { addDays, addMonths, dateKey, startOfDay, toEvent, weekDays, weekLabel } from '../lib/calendarDays';
 import Dialog from './Dialog';
+import EventDialog from './EventDialog';
 import Face from './Face';
+import Forecast from './Forecast';
 import Icon from './Icon';
 import MonthGrid from './MonthGrid';
 import TimeGrid from './TimeGrid';
 import './GridView.css';
 
-export default function GridView({ currentTime = new Date(), weatherData, hubData, hubMembers, googleToken }) {
+export default function GridView({ currentTime = new Date(), forecast, weatherProblem, hubMembers, googleToken }) {
   // --- STATE ---
   const [activeView, setActiveView] = useState('week'); 
   const [viewDate, setViewDate] = useState(new Date()); 
@@ -24,7 +25,6 @@ export default function GridView({ currentTime = new Date(), weatherData, hubDat
   const savingRef = useRef(false); // set at once, so a double tap can't save twice
   const [eventToEdit, setEventToEdit] = useState(null);
   const [isWeatherModalOpen, setIsWeatherModalOpen] = useState(false);
-  const [selectedForecastDay, setSelectedForecastDay] = useState(0);
   
   const defaultUserId = hubMembers?.length > 0 ? hubMembers[0].id : null;
   const [newEvent, setNewEvent] = useState({ title: '', date: '', start: '09:00', end: '10:00', userId: defaultUserId });
@@ -114,8 +114,6 @@ export default function GridView({ currentTime = new Date(), weatherData, hubDat
       ? weekLabel(viewDate)
       : viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-  const chosenDay = weatherData?.forecast?.[selectedForecastDay];
-
   return (
     <div className="calendar-screen">
       <header className="calendar-header">
@@ -125,8 +123,8 @@ export default function GridView({ currentTime = new Date(), weatherData, hubDat
           <button className="round" onClick={() => move(1)} aria-label="Later"><Icon name="right" /></button>
           <button className="quiet" onClick={handleToday}>Today</button>
         </div>
-        <button className="quiet calendar-weather" aria-label="Show the 7-day forecast" onClick={() => { setIsWeatherModalOpen(true); setSelectedForecastDay(0); }}>
-          <Icon name={weatherData?.condition || 'cloud'} />{weatherData?.temp || '--°'}
+        <button className="quiet calendar-weather" aria-label="Show the 7-day forecast" onClick={() => setIsWeatherModalOpen(true)}>
+          <Icon name={forecast?.icon ?? 'cloud'} />{forecast ? `${forecast.temp}°` : '--°'}
         </button>
         <div className="calendar-people" aria-label="Whose color is whose">
           {hubMembers.map((member) => <span key={member.id} title={member.name}><Face person={member} /></span>)}
@@ -154,36 +152,8 @@ export default function GridView({ currentTime = new Date(), weatherData, hubDat
       </div>
 
       {isWeatherModalOpen && (
-        <Dialog label="Weather" wide onClose={() => setIsWeatherModalOpen(false)}>
-          <header className="forecast-header">
-            <h2>{hubData?.weather_location || 'Your weather'}</h2>
-            <button className="round" aria-label="Close" onClick={() => setIsWeatherModalOpen(false)}><Icon name="close" /></button>
-          </header>
-          <div className="forecast-now">
-            <Icon name={weatherData?.condition || 'cloud'} />
-            <strong>{weatherData?.temp || '--°'}</strong>
-            <p>Feels like {weatherData?.feelsLike || '--°'}</p>
-          </div>
-          <div className="forecast-days">
-            {weatherData?.forecast?.map((day, i) => (
-              <button key={day.day} aria-pressed={selectedForecastDay === i} onClick={() => setSelectedForecastDay(i)}>
-                <span>{i === 0 ? 'Today' : day.day}</span>
-                <Icon name={day.icon} />
-                <b>{day.max}</b>
-                <span>{day.min}</span>
-              </button>
-            ))}
-          </div>
-          {chosenDay && (
-            <>
-              <h3>{selectedForecastDay === 0 ? 'Today' : chosenDay.day} by the hour</h3>
-              <div className="forecast-hours" tabIndex={0}>
-                {chosenDay.hourly.map((hour) => (
-                  <div key={hour.time}><span>{hour.time}</span><Icon name={hour.icon} /><b>{hour.temp}</b></div>
-                ))}
-              </div>
-            </>
-          )}
+        <Dialog label="Weather" onClose={() => setIsWeatherModalOpen(false)}>
+          <Forecast forecast={forecast} problem={weatherProblem} onClose={() => setIsWeatherModalOpen(false)} />
         </Dialog>
       )}
 
@@ -224,14 +194,7 @@ export default function GridView({ currentTime = new Date(), weatherData, hubDat
         </Dialog>
       )}
 
-      {eventToEdit && (
-        <Dialog label={eventToEdit.title} onClose={() => setEventToEdit(null)}>
-          <h2 className="event-heading"><i style={toneStyle(eventToEdit.tone)}></i>{eventToEdit.title}</h2>
-          <p>{describeWhen(eventToEdit)}</p>
-          <p className="hint">From Google Calendar. Change or delete it there.</p>
-          <footer><button className="solid" onClick={() => setEventToEdit(null)}>Done</button></footer>
-        </Dialog>
-      )}
+      {eventToEdit && <EventDialog event={eventToEdit} onClose={() => setEventToEdit(null)} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
  * A window over the whole screen, menu included. Leave onClose out if there's nothing to go back to.
  * Set `sticky` if a stray tap outside would lose something typed.
  */
-export default function Dialog({ label, onClose, wide = false, sticky = false, children }) {
+export default function Dialog({ label, onClose, sticky = false, children }) {
   const boxRef = useRef(null);
   const pressedOutside = useRef(false); // so selecting text and letting go outside doesn't close it
 
@@ -34,7 +34,7 @@ export default function Dialog({ label, onClose, wide = false, sticky = false, c
       onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (!sticky && pressedOutside.current && e.target === e.currentTarget) onClose?.(); }}
     >
-      <div ref={boxRef} className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+      <div ref={boxRef} className="dialog" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
         {children}
       </div>
     </div>,

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { SCENES, SCENE_GROUPS, THEMES, lookVariables } from '../lib/look';
+import { SCENES, SLEEP_AFTER, SCENE_GROUPS, THEMES, lookVariables } from '../lib/look';
 import Icon from './Icon';
 import './LookPanel.css';
 
@@ -8,6 +8,8 @@ const MODES = [
   { id: 'dark', label: 'Dark', hint: 'Always dark.' },
   { id: 'auto', label: 'Auto', hint: 'Light by day, dark after sunset.' },
 ];
+
+const ASLEEP = [{ id: 'clock', label: 'Scene and clock' }, { id: 'scene', label: 'Only the scene' }];
 
 function Sample({ theme, dark }) {
   const colors = lookVariables(theme, dark);
@@ -20,7 +22,7 @@ function thumbnail({ video, colors }) {
   return undefined;
 }
 
-/** Mode, theme and scene. Choices apply right away, so the screen behind is the preview. */
+/** Mode, theme, sleep and scene. Choices apply right away, so the screen behind is the preview. */
 export default function LookPanel({ look, onChange, onClose }) {
   const closeRef = useRef(null);
   useEffect(() => {
@@ -50,6 +52,17 @@ export default function LookPanel({ look, onChange, onClose }) {
           </button>
         ))}
       </div>
+
+      <h3>Sleep when nobody touches it</h3>
+      <div className="segment compact" role="group" aria-label="Sleep after">
+        {SLEEP_AFTER.map((minutes) => (
+          <button key={minutes} aria-pressed={look.sleep === minutes} onClick={() => onChange({ sleep: minutes })}>{minutes ? `${minutes} min` : 'Never'}</button>
+        ))}
+      </div>
+      <div className="segment compact" role="group" aria-label="While asleep, show">
+        {ASLEEP.map(({ id, label }) => <button key={id} aria-pressed={look.asleep === id} onClick={() => onChange({ asleep: id })}>{label}</button>)}
+      </div>
+      {look.asleep === 'scene' && look.scene === 'none' && <p className="hint">No scene is chosen, so the clock stays.</p>}
 
       <h3>Scene</h3>
       {SCENE_GROUPS.map((group) => (
