@@ -9,7 +9,7 @@ import { useSleep } from './lib/useSleep';
 import { forecastView } from './lib/weather';
 import { isDark } from './lib/look';
 import { applyLook, loadLook, loadSun, saveLook, saveSun } from './lib/lookStorage';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import LoginScreen from './LoginScreen';
 import ConnectionProblem from './components/ConnectionProblem';
 import SettingsModal from './components/SettingsModal';
@@ -33,6 +33,8 @@ export default function App() {
   const [attempt, setAttempt] = useState(0); // going up tries to connect again
   const [showSettings, setShowSettings] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState(null); // null until they load
+  const [eventChanges, setEventChanges] = useState(0); // going up loads Home's events again
+  const reloadEvents = () => setEventChanges((n) => n + 1);
   const { googleToken, needsReconnect } = useGoogleToken(session);
 
   const userId = session?.user?.id;
@@ -45,6 +47,7 @@ export default function App() {
   // --- DASHBOARD NAVIGATION STATE ---
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  const swipe = useDragControls();
 
   // --- GLOBAL SHARED STATE ---
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -147,7 +150,7 @@ export default function App() {
       active = false;
       clearInterval(eventsInterval);
     };
-  }, [googleToken, hubMembers]);
+  }, [googleToken, hubMembers, eventChanges]);
 
   // --- SWIPE ANIMATION LOGIC ---
   const slideVariants = {
@@ -183,9 +186,12 @@ export default function App() {
         disconnected={needsReconnect}
         onSleep={sleepNow}
         onNavigate={handleNavigate}
+        hubMembers={hubMembers}
+        googleToken={googleToken}
+        onEventsChanged={reloadEvents}
       />
     );
-    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} />;
+    if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} swipe={swipe} onChanged={reloadEvents} />;
     return <TaskView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
   };
 
@@ -259,6 +265,7 @@ export default function App() {
               exit="exit"
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
               drag="x"
+              dragControls={swipe}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={1}
               onDragEnd={handleDragEnd}

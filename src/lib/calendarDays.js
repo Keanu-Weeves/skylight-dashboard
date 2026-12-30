@@ -30,16 +30,18 @@ export function monthWeeks(date) {
   }));
 }
 
-export function weekLabel(date) {
-  const days = weekDays(date);
-  const [first, last] = [days[0], days[6]];
+export function rangeLabel(days) {
+  const [first, last] = [days[0], days[days.length - 1]];
   const month = (d) => d.toLocaleDateString('en-US', { month: 'short' });
   const year = first.getFullYear() === last.getFullYear() ? '' : `, ${first.getFullYear()}`;
   const end = first.getMonth() === last.getMonth() ? last.getDate() : `${month(last)} ${last.getDate()}`;
   return `${month(first)} ${first.getDate()}${year} – ${end}, ${last.getFullYear()}`;
 }
 
-/** The family member an event is for: the name after the dash, which HearthOS adds, or else one mentioned in the title. */
+/** The events to show for the people chosen. The whole family's are for everyone, and choosing nobody shows everything. */
+export const eventsFor = (events, people) => (people.length === 0 ? events : events.filter((e) => e.personId === null || people.includes(e.personId)));
+
+/** The family member an event seems to be for, if it doesn't say: the name after the dash, or else one mentioned in the title. */
 export function findMember(title, members = []) {
   const text = (title ?? '').normalize('NFC').toLowerCase();
   const named = members
@@ -60,16 +62,40 @@ function parseTime(time) {
   return new Date(year, month - 1, day);
 }
 
+// Where HearthOS keeps who an event is for, inside the Google event
+export const PERSON_KEY = 'hearthosPerson';
+export const FAMILY = 'family';
+
+// "Dentist - Sam" without the name, or null if it doesn't end that way
+export function titleWithoutName(title, name) {
+  const text = title.normalize('NFC').trimEnd();
+  const suffix = (name ?? '').trim().normalize('NFC');
+  if (!suffix || !text.toLowerCase().endsWith(suffix.toLowerCase())) return null;
+  return text.slice(0, text.length - suffix.length).match(/^(.*\S)\s*-\s*$/s)?.[1] ?? null;
+}
+
 /** An event from Google in the form the screens use, or null if it has no usable start. All-day events end at the start of the day after. */
 export function toEvent(item, members) {
   const start = parseTime(item.start);
   if (Number.isNaN(start.getTime())) return null;
   const end = parseTime(item.end);
   const title = item.summary || 'Untitled Event';
-  const member = findMember(title, members);
+  const stored = item.extendedProperties?.private;
+  const personId = stored?.[PERSON_KEY];
+  const member = personId === FAMILY ? undefined : members?.find((m) => m.id === personId) ?? findMember(title, members);
+  const shortTitle = member ? titleWithoutName(title, member.name) : null;
   return {
     id: item.id,
-    title,
+    title: shortTitle ?? title,
+    nameInTitle: shortTitle !== null,
+    personId: member?.id ?? null,
+    stored,
+    location: item.location ?? '',
+    seriesId: item.recurringEventId ?? null,
+    recurrence: item.recurrence,
+    hasGuests: Boolean(item.attendees?.some((guest) => !guest.self && !guest.resource)),
+    // Invitations, birthdays and the like can only be changed where they came from
+    canEdit: (item.eventType ?? 'default') === 'default' && (!item.organizer || item.organizer.self === true || item.guestsCanModify === true),
     start,
     end: end >= start ? end : start,
     allDay: !item.start.dateTime,

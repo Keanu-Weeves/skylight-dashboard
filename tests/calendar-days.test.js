@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import {
-  addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, findMember, formatTime, monthEvents, monthWeeks, nextEvent, timedLayout, toEvent, upcomingLabel, weekDays, weekLabel,
+  addMonths, agenda, agendaLabel, bannerLayout, dateKey, describeWhen, findMember, formatTime, monthEvents, monthWeeks, nextEvent, timedLayout, toEvent, upcomingLabel, weekDays, rangeLabel, eventsFor,
 } from '../src/lib/calendarDays.js'
 
 const zone = (name) => { process.env.TZ = name }
@@ -106,9 +106,9 @@ test('moving a month from the 31st does not skip a month', () => {
 })
 
 test('the week heading shows the days in that week', () => {
-  assert.equal(weekLabel(on(2026, 12, 29)), 'Dec 27, 2026 – Jan 2, 2027')
-  assert.equal(weekLabel(on(2026, 12, 9)), 'Dec 6 – 12, 2026')
-  assert.equal(weekLabel(on(2026, 9, 30)), 'Sep 27 – Oct 3, 2026')
+  assert.equal(rangeLabel(weekDays(on(2026, 12, 29))), 'Dec 27, 2026 – Jan 2, 2027')
+  assert.equal(rangeLabel(weekDays(on(2026, 12, 9))), 'Dec 6 – 12, 2026')
+  assert.equal(rangeLabel(weekDays(on(2026, 9, 30))), 'Sep 27 – Oct 3, 2026')
 })
 
 test('people are matched by their whole name', () => {
@@ -181,4 +181,11 @@ test("Home's list keeps an overnight event, says when it ends, and finds what is
   assert.equal(nextEvent(events, new Date('2026-12-30T18:00:00-05:00')).title, 'Midnight')
   assert.equal(nextEvent([], now), undefined)
   assert.deepEqual(agenda([], now), { today: [], tomorrow: [], next: undefined, earlier: 0 })
+})
+
+test('choosing people keeps the whole family’s events, and choosing nobody shows everything', () => {
+  const events = [{ personId: 'sam' }, { personId: 'leo' }, { personId: null }]
+  assert.equal(eventsFor(events, []).length, 3)
+  assert.deepEqual(eventsFor(events, ['sam']).map((e) => e.personId), ['sam', null])
+  assert.equal(eventsFor(events, ['sam', 'leo']).length, 3)
 })
