@@ -1,6 +1,7 @@
 import { addDays, agendaLabel } from '../lib/calendarDays';
 import { toneStyle } from '../lib/look';
-import { isDone } from '../lib/routines';
+import { weekMenu } from '../lib/kitchen';
+import { tasksLeft } from '../lib/routines';
 
 const MOST_TOMORROW = 4;
 
@@ -18,8 +19,8 @@ export default function Plan({ agenda, now, lists, timeZone, onOpenEvent, onNavi
     );
   };
 
-  const dinners = lists.meals?.filter((meal) => meal.day_of_week === now.toLocaleDateString('en-US', { weekday: 'short' })).map((meal) => meal.title);
-  const left = lists.tasks?.filter((task) => !isDone(task, now, timeZone)).length;
+  const dinners = lists.meals && weekMenu(lists.meals, now, timeZone)[0].meals.map((meal) => meal.title);
+  const left = lists.tasks && tasksLeft(lists.tasks, now, timeZone);
   const more = (agenda?.tomorrow.length ?? 0) - MOST_TOMORROW;
 
   return (

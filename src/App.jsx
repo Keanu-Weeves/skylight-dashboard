@@ -19,7 +19,7 @@ import GlanceView from './components/GlanceView';
 import GridView from './components/GridView';
 import LookPanel from './components/LookPanel';
 import Menu from './components/Menu';
-import TaskView from './components/TaskView';
+import ListsView from './components/ListsView';
 import './App.css';
 
 const screens = ['home', 'calendar', 'tasks', 'kitchen'];
@@ -195,7 +195,7 @@ export default function App() {
       />
     );
     if (screen === 'calendar') return <GridView currentTime={currentTime} forecast={forecast} weatherProblem={weatherProblem} hubMembers={hubMembers} googleToken={googleToken} swipe={swipe} onChanged={reloadEvents} />;
-    return <TaskView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
+    return <ListsView section={screen} hubData={hubData} hubMembers={hubMembers} currentTime={currentTime} timeZone={sun?.timeZone} />;
   };
 
   // --- APP ROUTER ---

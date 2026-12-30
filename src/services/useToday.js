@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { newId } from '../lib/newId';
+import { daysAgo } from './useLists';
 import { supabase } from '../supabaseClient';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -15,8 +16,8 @@ export function useToday(hubId) {
     const load = async () => {
       const request = ++latest;
       const [meals, tasks] = await Promise.all([
-        supabase.from('meals').select('id, title, day_of_week').eq('hub_id', hubId),
-        supabase.from('tasks').select('id, is_completed, completed_at, frequency').eq('hub_id', hubId),
+        supabase.from('meals').select('id, title, day_of_week, planned_on').eq('hub_id', hubId).or(`planned_on.is.null,planned_on.gte.${daysAgo(2)}`),
+        supabase.from('tasks').select('id, is_completed, completed_at, frequency, due_on, repeat_days').eq('hub_id', hubId),
       ]);
       if (!active || request !== latest) return;
       setLists((last) => ({ meals: meals.data ?? last.meals, tasks: tasks.data ?? last.tasks }));

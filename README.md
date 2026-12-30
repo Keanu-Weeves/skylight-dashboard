@@ -14,8 +14,8 @@ Swipe between four screens, or use the menu:
 | ------------ | -------------------------------------------------------------------------------------- |
 | **Home**     | A scene you choose with the time and weather, beside today, tomorrow and dinner        |
 | **Calendar** | Day, week, month and agenda views, a filter for each person, and a 7-day forecast      |
-| **Tasks**    | One-off, daily, weekly and monthly tasks, for everyone or one person                   |
-| **Kitchen**  | A weekly menu, and a grocery list grouped by category                                  |
+| **Tasks**    | A column for each person, with due dates, routines and what's been finished            |
+| **Kitchen**  | Tonight's dinner, the next six days, and a grocery list sorted by aisle                |
 
 - **Every screen has its own look.** Pick from six themes, each in light and dark, or let Auto go dark at sunset. The choice is saved on that device, so the kitchen display can be light while a tablet is dark.
 - **Scenes set the mood.** Choose a fireplace, a starry sky, a snowfall, a bright beach or soft moving color, or let the scene follow the time of day.
@@ -24,7 +24,9 @@ Swipe between four screens, or use the menu:
 - **Google Calendar stays in charge.** Add, edit, repeat, drag and delete events here, and each change is saved straight to your primary calendar.
 - **Every event has a person.** HearthOS saves who an event is for inside the Google event, and adds their name to its title in Google Calendar. For events added elsewhere it goes by the name, so "Dentist - Sam" takes Sam's color.
 - **Calendar access renews itself.** Google's access lasts an hour, so a small server function (`api/google-token.js`) renews it. If Google ever refuses, a reconnect button appears.
-- **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones on Sunday and monthly ones on the 1st.
+- **Routines reset themselves.** Daily tasks come back at midnight at home, weekly ones on Sunday or on the days you choose, and monthly ones on the 1st.
+- **Dinner fills the grocery list.** Give a meal its ingredients, and one tap adds whatever isn't on the list yet. Type "milk, apples, dish soap" and each finds its own aisle.
+- **Mistakes are easy to take back.** Deleting a task, a meal or a full cart offers an undo, and finished tasks stay in the history for two weeks.
 - **Lists update live.** Tasks, meals and groceries changed on one screen appear on any other screen signed in to the same account.
 
 ## Built with
@@ -86,7 +88,7 @@ Never add `VITE_` to the Google names or to `ALERT_URL`. Vite puts anything with
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server functions, crash recovery, the database script, when tasks reset, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
+Run the tests with `npm test`. They cover the server functions, crash recovery, the database scripts, when tasks reset and come due, how meals and groceries are sorted, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
 
 ### Know when something breaks
 
@@ -98,17 +100,22 @@ Run the tests with `npm test`. They cover the server functions, crash recovery, 
 
 These are the columns the app uses:
 
-| Table         | Columns                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------- |
+| Table         | Columns |
+| ------------- | ------- |
 | `hubs`        | `id`, `owner_id`, `family_name`, `weather_location`, `created_at`                                 |
 | `hub_members` | `id`, `hub_id`, `name`, `color`, `avatar`, `created_at`                                           |
-| `tasks`       | `id`, `hub_id`, `title`, `frequency`, `assigned_to`, `is_completed`, `completed_at`, `created_at` |
-| `meals`       | `id`, `hub_id`, `title`, `day_of_week`, `emoji`                                                   |
-| `groceries`   | `id`, `hub_id`, `item_name`, `category`, `is_checked`, `created_at`                               |
+| `tasks`       | `id`, `hub_id`, `title`, `frequency`, `repeat_days`, `due_on`, `assigned_to`, `is_completed`, `completed_at`, `created_at` |
+| `meals`       | `id`, `hub_id`, `title`, `planned_on`, `day_of_week`, `cook_id`, `ingredients`, `on_list`, `emoji`, `created_at` |
+| `groceries`   | `id`, `hub_id`, `item_name`, `category`, `is_checked`, `created_at` |
+| `task_history` | `id`, `hub_id`, `task_id`, `title`, `assigned_to`, `completed_at` |
+| `saved_meals` | `id`, `hub_id`, `title`, `ingredients`, `created_at` |
 
 `is_completed` and `is_checked` should default to `false`, and `id` and `created_at` should fill themselves in.
 
-Then run [`20261229000000_protect_family_data.sql`](supabase/migrations/20261229000000_protect_family_data.sql) in Supabase's SQL editor. It limits each account to one hub, adds `tasks.completed_at` and creates the `save_hub` function that Settings uses. Run it before deploying a version of the app that needs it.
+Create the first five yourself, then run these in Supabase's SQL editor, in this order. Run each one before deploying a version of the app that needs it.
+
+1. [`20261229000000_protect_family_data.sql`](supabase/migrations/20261229000000_protect_family_data.sql) limits each account to one hub, adds `tasks.completed_at` and creates the `save_hub` function that Settings uses.
+2. [`20261230000000_tasks_and_kitchen.sql`](supabase/migrations/20261230000000_tasks_and_kitchen.sql) adds due dates, chosen days, dated meals, the task history and favorite meals. It protects its two new tables itself.
 
 **Turn on row level security for every table**, with policies that limit each hub to its owner. The anon key is visible to anyone who opens the app, so those policies are what keep a family's data private. For live updates, also add `tasks`, `meals` and `groceries` to Supabase's realtime publication.
 
