@@ -21,7 +21,9 @@ export default function Plan({ agenda, now, lists, timeZone, weekStart, onOpenEv
 
   const dinners = lists.meals && weekMenu(lists.meals, now, timeZone)[0].meals.map((meal) => meal.title);
   const left = lists.tasks && tasksLeft(lists.tasks, now, timeZone, weekStart);
-  const more = (agenda?.tomorrow.length ?? 0) - MOST_TOMORROW;
+  // When they don't all fit, plans stay ahead of ordinary work and school
+  const kept = [...(agenda?.tomorrow ?? [])].sort((a, b) => Number(a.routine) - Number(b.routine)).slice(0, MOST_TOMORROW);
+  const more = (agenda?.tomorrow.length ?? 0) - kept.length;
 
   return (
     <>
@@ -31,7 +33,7 @@ export default function Plan({ agenda, now, lists, timeZone, weekStart, onOpenEv
       {agenda?.today.map((event) => row(event, now))}
       {agenda?.today.length === 0 && <p className="plan-empty">Nothing on the calendar</p>}
       <h2>Tomorrow</h2>
-      {agenda?.tomorrow.slice(0, MOST_TOMORROW).map((event) => row(event, addDays(now, 1)))}
+      {agenda?.tomorrow.filter((event) => kept.includes(event)).map((event) => row(event, addDays(now, 1)))}
       {agenda?.tomorrow.length === 0 && <p className="plan-empty">Nothing on the calendar</p>}
       {more > 0 && <button className="plan-more" onClick={() => onNavigate('calendar')}>{more} more</button>}
       <div className="plan-foot">

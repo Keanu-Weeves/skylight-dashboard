@@ -67,14 +67,19 @@ export function demoEvents(now) {
     ...more,
   });
   const allDay = (title, from, days) => ({ summary: title, extendedProperties: { private: { hearthosPerson: 'family' } }, start: { date: key(at(from, 9)) }, end: { date: key(at(from + days, 9)) } });
+  const weekdays = { recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'] };
+  // Meetings, which fold into the person's work hours
+  const meeting = (title, who, hour, minute, minutes, days) => ({
+    ...event(title, who, -28, hour, minute, minutes, { recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=${days}`] }),
+    extendedProperties: { private: { hearthosPerson: person(who), hearthosKind: 'routine' } },
+  });
   const weekly = { recurrence: ['RRULE:FREQ=WEEKLY'] };
   return [
     event('Morning run', 'Maya', -28, 6, 30, 45, weekly),
-    event('Team call', 'Leo', -28, 10, 0, 60, weekly),
     event('Swim class', 'Ava', -28, 16, 0, 60, { ...weekly, location: 'Riverside Pool' }),
     event('Soccer practice', 'Theo', -28, 17, 30, 75, weekly),
     event('Movie night', null, -28, 19, 30, 120, weekly),
-    event('School drop-off', 'Maya', -28, 7, 45, 30, { recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'] }),
+    event('School drop-off', 'Maya', -28, 7, 45, 30, weekdays),
     event('Art club', 'Ava', -26, 15, 30, 60, weekly),
     event('Yoga', 'Maya', -22, 8, 0, 60, weekly),
     event('Dentist', 'Theo', 1, 15, 15, 45, { location: 'Maple Street Dental' }),
@@ -88,5 +93,12 @@ export function demoEvents(now) {
     event('Farmers market', null, -24, 9, 0, 90, weekly),
     allDay('Grandma visiting', 2, 3),
     allDay('Recycling day', 6, 1),
+    event('Work', 'Maya', -28, 9, 0, 480, weekdays),
+    event('Work', 'Leo', -28, 8, 30, 480, weekdays),
+    event('School', 'Ava', -28, 8, 15, 405, weekdays),
+    event('School', 'Theo', -28, 8, 15, 405, weekdays),
+    meeting('Team standup', 'Maya', 9, 15, 30, 'MO,TU,WE,TH,FR'),
+    meeting('Design review', 'Maya', 13, 0, 60, 'TU,TH'),
+    meeting('Team call', 'Leo', 10, 0, 60, 'MO,WE,FR'),
   ].map((item, i) => ({ id: `demo${i}`, organizer: { self: true }, ...item }));
 }

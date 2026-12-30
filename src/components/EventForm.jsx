@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { isRoutineTitle } from '../lib/calendarDays';
 import { REPEATS, changedEvent, formProblem, withChange } from '../lib/eventForm';
 import { TIME_ZONE, saveEvent, saveProblem } from '../services/calendarService';
 import { newId } from '../lib/newId';
@@ -85,6 +86,11 @@ export default function EventForm({ start, before, eventId, scope, members, toke
         {scope !== 'one' && !['never', 'custom'].includes(form.repeat) && (
           <label className="event-row"><span>Until</span>
             <input type="date" value={form.until} onChange={(e) => change({ until: e.target.value })} />
+          </label>
+        )}
+        {!form.allDay && (
+          <label className="switch">Part of work or school
+            <input type="checkbox" role="switch" checked={form.routine ?? isRoutineTitle(form.title)} onChange={(e) => change({ routine: e.target.checked })} />
           </label>
         )}
         <label className="event-row"><span>Where</span>

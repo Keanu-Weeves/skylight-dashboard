@@ -6,36 +6,29 @@ const SLOP = 8; // pixels a finger or mouse can wander before it counts as movin
 const EDGE = 48; // pixels from the top or bottom where the hours start to scroll
 
 /**
- * Drags timed events around a grid of days: at once with a mouse, or after a press and hold with a finger.
- * Returns { event, days, minutes } while one is held, and a function that says whether a click was really the end of a drag.
+ * Drags events around the calendar: at once with a mouse, or after a press and hold with a finger.
+ * `locate` turns a point on the screen into { day, minutes }: which column it's in, and how far down the hours.
+ * Returns { event, from, days, minutes } while one is held, with `from` the column it came from, and a function that says whether a click was really the end of a drag.
  * Letting go where it started counts as a tap, which matters to anyone who presses slowly.
  */
-export function useEventDrag({ areaRef, scrollRef, dayCount, topSpace, find, onHold, onMove, onTap }) {
+export function useEventDrag({ areaRef, scrollRef, locate, find, onHold, onMove, onTap }) {
   const [drag, setDrag] = useState(null);
   const latest = useRef(null);
   const dragged = useRef(false);
-  useEffect(() => { latest.current = { dayCount, topSpace, find, onHold, onMove, onTap }; });
+  useEffect(() => { latest.current = { locate, find, onHold, onMove, onTap }; });
 
   useEffect(() => {
     const area = areaRef.current;
     const scroller = scrollRef.current;
     let press = null;
 
-    const place = () => {
-      const box = area.getBoundingClientRect();
-      const count = latest.current.dayCount;
-      const minute = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
-      return {
-        day: Math.min(count - 1, Math.max(0, Math.floor((press.x - box.left) / (box.width / count)))),
-        minutes: (press.y - box.top) / minute - latest.current.topSpace,
-      };
-    };
+    const place = () => latest.current.locate(press.x, press.y);
 
     const update = () => {
       const at = place();
       const { event, from } = press;
       const start = event.start.getHours() * 60 + event.start.getMinutes();
-      const next = { event, days: at.day - from.day, minutes: snapMinutes(start, at.minutes - from.minutes) };
+      const next = { event, from: from.day, days: at.day - from.day, minutes: snapMinutes(start, at.minutes - from.minutes) };
       if (press.drag?.days === next.days && press.drag.minutes === next.minutes) return;
       press.drag = next;
       setDrag(next);
