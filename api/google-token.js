@@ -1,5 +1,7 @@
 // Google's calendar access lasts an hour. Renewing it takes the app's client secret, so it happens here
 // and not in the browser. The refresh token is kept in a cookie that scripts on the page can't read.
+import { signedInUser } from './_user.js'
+
 const COOKIE = 'hearthos_google'
 const YEAR = 60 * 60 * 24 * 365
 
@@ -34,16 +36,9 @@ export async function POST(request) {
     return reply(500, { error: 'not_configured' })
   }
 
-  const authorization = request.headers.get('authorization')
-  if (!authorization) return reply(401, { error: 'sign_in' })
-
   try {
-    const who = await fetch(`${VITE_SUPABASE_URL}/auth/v1/user`, {
-      headers: { apikey: VITE_SUPABASE_ANON_KEY, Authorization: authorization },
-    })
-    if (who.status === 401 || who.status === 403) return reply(401, { error: 'sign_in' })
-    if (!who.ok) throw new Error(`Supabase answered ${who.status}`)
-    const { id } = await who.json()
+    const id = await signedInUser(request)
+    if (!id) return reply(401, { error: 'sign_in' })
 
     const refreshToken = (await sentToken(request)) || savedToken(request, id)
     if (!refreshToken) return reply(401, { error: 'reconnect' })

@@ -72,18 +72,27 @@ The first time you sign in, HearthOS asks for your family name, location and mem
 
 ### Deploy it
 
-The server function is written for Vercel. Add these settings there, then deploy:
+The server functions are written for Vercel. Add these settings there, then deploy:
 
 | Setting                                          | Value                                    |
 | ------------------------------------------------ | ---------------------------------------- |
 | `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | The same values as in `.env.local`       |
 | `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`    | The same Google client you gave Supabase |
+| `ALERT_URL`                                      | Your private ntfy address (optional)     |
 
-Never add `VITE_` to the Google names. Vite puts anything with that prefix in the browser code, which would expose the secret.
+`ALERT_URL` is optional. It sends crash alerts to your phone, as described below.
+
+Never add `VITE_` to the Google names or to `ALERT_URL`. Vite puts anything with that prefix in the browser code, which would expose the secrets.
 
 While the Google app's publishing status is **Testing**, Google ends calendar access after 7 days. Set it to **In production** to stay connected.
 
-Run the tests with `npm test`. They cover the server function, the database script, when tasks reset, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
+Run the tests with `npm test`. They cover the server functions, crash recovery, the database script, when tasks reset, where calendar events are placed, what is sent to Google Calendar, and whether text is readable in every theme.
+
+### Know when something breaks
+
+- **Crashes:** a screen that crashes starts again by itself. To get an alert on your phone, install [ntfy](https://ntfy.sh), subscribe to a topic with a long random name, and set `ALERT_URL` to `https://ntfy.sh/` followed by that name. Anyone who knows the name can read the alerts, so keep it private. Alerts say what failed and where, with anything quoted, such as an event's title, taken out.
+- **Outages:** GitHub checks the live site every hour (`.github/workflows/live-site.yml`) and emails you if it fails. GitHub pauses scheduled checks after 60 days without activity in the repo. Turn them back on under **Actions**.
+- **Pull requests:** lint, tests and the build run on each one (`.github/workflows/checks.yml`). On Mondays they run again with a check for package security problems.
 
 ### Tables
 
